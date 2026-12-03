@@ -3,6 +3,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/key_recognizer.hpp"
 #include "core/protocol.hpp"
 #include "core/terminal_keys.hpp"
 
@@ -26,12 +27,25 @@ void feed(core::TerminalKeys& keys, std::string_view bytes, std::uint32_t now_ms
     }
 }
 
-void assert_edges(const std::vector<Edge>& expected, const std::vector<Edge>& actual)
+void assert_edges(const std::vector<Edge>& expected, const std::vector<core::TimedEdge>& actual)
 {
     TEST_ASSERT_EQUAL_size_t(expected.size(), actual.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
-        TEST_ASSERT_TRUE(expected[i] == actual[i]);
+        TEST_ASSERT_TRUE(expected[i] == actual[i].edge);
     }
+}
+
+std::vector<core::KeyEvent> step(core::TerminalKeys& keys, core::KeyRecognizer& recognizer, std::uint32_t now_ms)
+{
+    for (const core::TimedEdge due : keys.take(now_ms)) {
+        if (due.edge.down) {
+            recognizer.press(due.edge.key, due.at_ms);
+        }
+        else {
+            recognizer.release(due.edge.key, due.at_ms);
+        }
+    }
+    return recognizer.take(now_ms);
 }
 
 void arrow_is_a_tap_that_releases_after_tap_ms()
@@ -112,6 +126,32 @@ void a_lone_escape_is_back_once_nothing_follows()
     assert_edges({{Key::Back, true}}, keys.take(100 + core::TerminalKeys::escape_ms));
 }
 
+void a_tap_stays_short_when_the_release_is_taken_late()
+{
+    core::TerminalKeys keys;
+    core::KeyRecognizer recognizer;
+    feed(keys, "\x1b[B", 1000);
+    TEST_ASSERT_TRUE(step(keys, recognizer, 1000).empty());
+    const std::vector<core::KeyEvent> events = step(keys, recognizer, 3000);
+    TEST_ASSERT_EQUAL_size_t(1, events.size());
+    TEST_ASSERT_TRUE((events[0] == core::KeyEvent{Key::Down, core::Press::Short}));
+}
+
+void a_second_tap_read_after_a_stall_is_not_dropped()
+{
+    core::TerminalKeys keys;
+    core::KeyRecognizer recognizer;
+    feed(keys, "\x1b[B", 0);
+    TEST_ASSERT_TRUE(step(keys, recognizer, 0).empty());
+    feed(keys, "\x1b[B", 600);
+    const std::vector<core::KeyEvent> first = step(keys, recognizer, 600);
+    TEST_ASSERT_EQUAL_size_t(1, first.size());
+    TEST_ASSERT_TRUE((first[0] == core::KeyEvent{Key::Down, core::Press::Short}));
+    const std::vector<core::KeyEvent> second = step(keys, recognizer, 600 + core::TerminalKeys::tap_ms);
+    TEST_ASSERT_EQUAL_size_t(1, second.size());
+    TEST_ASSERT_TRUE((second[0] == core::KeyEvent{Key::Down, core::Press::Short}));
+}
+
 void unknown_bytes_and_sequences_are_ignored()
 {
     core::TerminalKeys keys;
@@ -140,6 +180,8 @@ int main()
     RUN_TEST(upper_case_letters_hold);
     RUN_TEST(a_key_that_is_still_down_ignores_repeated_input);
     RUN_TEST(a_lone_escape_is_back_once_nothing_follows);
+    RUN_TEST(a_tap_stays_short_when_the_release_is_taken_late);
+    RUN_TEST(a_second_tap_read_after_a_stall_is_not_dropped);
     RUN_TEST(unknown_bytes_and_sequences_are_ignored);
     RUN_TEST(bytes_after_an_ignored_sequence_still_work);
     return UNITY_END();

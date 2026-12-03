@@ -91,8 +91,8 @@ public:
         while (Serial.available() > 0) {
             terminal_.feed(static_cast<std::uint8_t>(Serial.read()), now);
         }
-        for (const core::Edge edge : terminal_.take(now)) {
-            apply(edge, now);
+        for (const core::TimedEdge due : terminal_.take(now)) {
+            apply(due.edge, due.at_ms);
         }
         for (const core::KeyEvent event : keys_.take(now)) {
             app_.handle(event);

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -11,6 +9,11 @@
 #include "core/protocol.hpp"
 
 namespace core {
+
+struct TimedEdge {
+    Edge edge;
+    std::uint32_t at_ms;
+};
 
 class TerminalKeys {
 public:
@@ -60,20 +63,17 @@ public:
         }
     }
 
-    [[nodiscard]] std::vector<Edge> take(std::uint32_t now_ms)
+    [[nodiscard]] std::vector<TimedEdge> take(std::uint32_t now_ms)
     {
         if (state_ == State::Escape && now_ms - escape_at_ms_ >= escape_ms) {
             state_ = State::Idle;
             start(Key::Back, tap_ms, now_ms);
         }
-        std::vector<Edge> due;
-        std::vector<Pending> later;
-        for (const Pending& pending : pending_) {
+        std::vector<TimedEdge> due;
+        std::vector<TimedEdge> later;
+        for (const TimedEdge& pending : pending_) {
             if (static_cast<std::int32_t>(now_ms - pending.at_ms) >= 0) {
-                due.push_back(pending.edge);
-                if (!pending.edge.down) {
-                    busy_[static_cast<std::size_t>(pending.edge.key)] = false;
-                }
+                due.push_back(pending);
             }
             else {
                 later.push_back(pending);
@@ -91,18 +91,13 @@ private:
         Ss3,
     };
 
-    struct Pending {
-        Edge edge;
-        std::uint32_t at_ms;
-    };
-
     void start(Key key, std::uint32_t duration_ms, std::uint32_t now_ms)
     {
-        const std::size_t index = static_cast<std::size_t>(key);
-        if (busy_[index]) {
-            return;
+        for (const TimedEdge& pending : pending_) {
+            if (pending.edge.key == key && !pending.edge.down && static_cast<std::int32_t>(now_ms - pending.at_ms) < 0) {
+                return;
+            }
         }
-        busy_[index] = true;
         pending_.push_back({{key, true}, now_ms});
         pending_.push_back({{key, false}, now_ms + duration_ms});
     }
@@ -174,8 +169,7 @@ private:
     State state_ = State::Idle;
     std::string params_;
     std::uint32_t escape_at_ms_ = 0;
-    std::array<bool, all_keys.size()> busy_{};
-    std::vector<Pending> pending_;
+    std::vector<TimedEdge> pending_;
 };
 
 }
