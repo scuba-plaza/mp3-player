@@ -17,6 +17,8 @@
 #include "core/key_recognizer.hpp"
 #include "core/library.hpp"
 #include "core/player.hpp"
+#include "core/protocol.hpp"
+#include "core/terminal_keys.hpp"
 #include "platform/fake_audio.hpp"
 #include "platform/fake_bluetooth.hpp"
 #include "ui/covers.hpp"
@@ -83,13 +85,14 @@ public:
             const wrover::pins::Button& button = wrover::pins::buttons[i];
             const bool down = digitalRead(button.pin) == LOW;
             if (const std::optional<bool> edge = debouncers_[i].update(down, now)) {
-                if (*edge) {
-                    keys_.press(button.key, now);
-                }
-                else {
-                    keys_.release(button.key, now);
-                }
+                apply({button.key, *edge}, now);
             }
+        }
+        while (Serial.available() > 0) {
+            terminal_.feed(static_cast<std::uint8_t>(Serial.read()), now);
+        }
+        for (const core::Edge edge : terminal_.take(now)) {
+            apply(edge, now);
         }
         for (const core::KeyEvent event : keys_.take(now)) {
             app_.handle(event);
@@ -115,6 +118,16 @@ public:
 
 private:
     static constexpr std::uint8_t power_pin = 0;
+
+    void apply(core::Edge edge, std::uint32_t now)
+    {
+        if (edge.down) {
+            keys_.press(edge.key, now);
+        }
+        else {
+            keys_.release(edge.key, now);
+        }
+    }
 
     void sleep()
     {
@@ -149,6 +162,7 @@ private:
     ui::Covers covers_{[this]() { return library_ ? &*library_ : nullptr; }};
     std::array<core::Debouncer, wrover::pins::buttons.size()> debouncers_{};
     core::KeyRecognizer keys_;
+    core::TerminalKeys terminal_;
     std::uint32_t off_at_ = 0;
     std::uint32_t drawn_at_ = 0;
     bool dirty_ = true;
