@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "core/app.hpp"
+#include "core/key_recognizer.hpp"
 #include "platform/fake_audio.hpp"
 #include "platform/fake_bluetooth.hpp"
 #include "platform/fake_clock.hpp"
@@ -369,6 +370,52 @@ void play_first_song(Rig& rig)
 {
     rig.press(Key::Center);
     rig.press(Key::Center);
+}
+
+void run(Rig& rig, core::KeyRecognizer& keys, std::uint32_t ms)
+{
+    for (std::uint32_t passed = 0; passed < ms; passed += 5) {
+        rig.pass(5);
+        for (const core::KeyEvent event : keys.take(rig.clock.now_ms())) {
+            rig.app.handle(event);
+        }
+    }
+}
+
+std::string position_after(Rig& rig, core::KeyRecognizer& keys, std::uint32_t ms)
+{
+    run(rig, keys, ms);
+    return rig.view().position;
+}
+
+void a_held_down_key_keeps_scrolling_while_the_volume_is_tapped_and_held()
+{
+    Rig rig;
+    rig.press(Key::Center);
+    core::KeyRecognizer keys;
+    keys.press(Key::Down, rig.clock.now_ms());
+    const std::string started = position_after(rig, keys, 700);
+    const std::uint8_t volume = rig.player.volume();
+
+    keys.press(Key::VolumeUp, rig.clock.now_ms());
+    run(rig, keys, 80);
+    keys.release(Key::VolumeUp, rig.clock.now_ms());
+    const std::string after_tap = position_after(rig, keys, 300);
+    const std::uint8_t tapped = rig.player.volume();
+    TEST_ASSERT_TRUE(tapped > volume);
+    TEST_ASSERT_TRUE(after_tap != started);
+
+    keys.press(Key::VolumeDown, rig.clock.now_ms());
+    const std::string during_hold = position_after(rig, keys, 900);
+    TEST_ASSERT_TRUE(rig.player.volume() < tapped);
+    TEST_ASSERT_TRUE(during_hold != after_tap);
+    keys.release(Key::VolumeDown, rig.clock.now_ms());
+    const std::string after_hold = position_after(rig, keys, 300);
+    TEST_ASSERT_TRUE(after_hold != during_hold);
+
+    keys.release(Key::Down, rig.clock.now_ms());
+    const std::string released = position_after(rig, keys, 0);
+    assert_text(released.c_str(), position_after(rig, keys, 1000));
 }
 
 void holding_right_seeks_forward_then_faster_and_release_plays_from_there()
@@ -1151,6 +1198,20 @@ void a_newly_found_device_offers_to_pair_not_to_forget()
     assert_text("Repeat", view.rows[1].title);
 }
 
+void two_views_are_equal_until_something_on_the_screen_changes()
+{
+    Rig rig;
+    const core::View menu = rig.view();
+    rig.pass(250);
+    TEST_ASSERT_TRUE(menu == rig.view());
+    rig.press(Key::Down);
+    TEST_ASSERT_FALSE(menu == rig.view());
+    rig.press(Key::Up);
+    TEST_ASSERT_TRUE(menu == rig.view());
+    rig.app.set_battery(50);
+    TEST_ASSERT_FALSE(menu == rig.view());
+}
+
 }
 
 int main()
@@ -1169,6 +1230,7 @@ int main()
     RUN_TEST(an_empty_playlist_says_so);
     RUN_TEST(letter_jump_moves_over_the_grid_and_center_jumps_to_the_first_name);
     RUN_TEST(holding_down_scrolls_fast_with_a_letter_bubble_until_release);
+    RUN_TEST(a_held_down_key_keeps_scrolling_while_the_volume_is_tapped_and_held);
     RUN_TEST(right_opens_the_details_of_the_row);
     RUN_TEST(holding_right_seeks_forward_then_faster_and_release_plays_from_there);
     RUN_TEST(now_playing_shows_the_mode_only_when_repeat_is_not_off);
@@ -1210,5 +1272,6 @@ int main()
     RUN_TEST(with_no_paired_devices_the_bluetooth_focus_stays_on_a_row);
     RUN_TEST(going_home_stops_a_scan_and_cancels_a_connection);
     RUN_TEST(a_newly_found_device_offers_to_pair_not_to_forget);
+    RUN_TEST(two_views_are_equal_until_something_on_the_screen_changes);
     return UNITY_END();
 }

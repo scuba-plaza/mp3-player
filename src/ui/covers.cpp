@@ -26,6 +26,16 @@ const lv_image_dsc_t* Covers::mosaic(core::Mosaic mosaic)
     return load(38, mosaic.index, mosaic.kind);
 }
 
+void Covers::keep(const lv_image_dsc_t* image)
+{
+    for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+        if (&it->dsc == image) {
+            entries_.splice(entries_.begin(), entries_, it);
+            return;
+        }
+    }
+}
+
 const lv_image_dsc_t* Covers::load(std::uint16_t size, std::uint16_t index, std::optional<core::Kind> mosaic)
 {
     const core::Library* library = source_();

@@ -13,6 +13,11 @@ constexpr std::int8_t display_cs = 5;
 constexpr std::int8_t display_dc = 21;
 constexpr std::int8_t display_rst = 22;
 
+constexpr std::int8_t sd_sclk = 14;
+constexpr std::int8_t sd_mosi = 13;
+constexpr std::int8_t sd_miso = 19;
+constexpr std::int8_t sd_cs = 15;
+
 struct Button {
     std::uint8_t pin;
     core::Key key;

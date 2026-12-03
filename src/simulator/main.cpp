@@ -14,6 +14,7 @@
 #include "core/key.hpp"
 #include "core/key_recognizer.hpp"
 #include "core/protocol.hpp"
+#include "simulator/keymap.hpp"
 #include "simulator/scenario.hpp"
 #include "simulator/serial_port.hpp"
 #include "core/app.hpp"
@@ -75,41 +76,6 @@ void forward_lines(std::optional<simulator::SerialPort>& port, const char* path,
     }
 }
 
-std::optional<core::Key> to_key(SDL_Keycode code)
-{
-    switch (code) {
-    case SDLK_UP:
-        return core::Key::Up;
-    case SDLK_DOWN:
-        return core::Key::Down;
-    case SDLK_LEFT:
-        return core::Key::Left;
-    case SDLK_RIGHT:
-        return core::Key::Right;
-    case SDLK_RETURN:
-    case SDLK_KP_ENTER:
-    case SDLK_SPACE:
-        return core::Key::Center;
-    case SDLK_BACKSPACE:
-    case SDLK_ESCAPE:
-        return core::Key::Back;
-    case SDLK_c:
-    case SDLK_MENU:
-        return core::Key::Context;
-    case SDLK_EQUALS:
-    case SDLK_PLUS:
-    case SDLK_KP_PLUS:
-        return core::Key::VolumeUp;
-    case SDLK_MINUS:
-    case SDLK_KP_MINUS:
-        return core::Key::VolumeDown;
-    case SDLK_p:
-        return core::Key::Power;
-    default:
-        return std::nullopt;
-    }
-}
-
 struct Inputs {
     core::KeyRecognizer keys;
     std::vector<SDL_Keycode> debug;
@@ -122,7 +88,7 @@ int watch_keyboard(void* data, SDL_Event* event)
     }
     Inputs& inputs = *static_cast<Inputs*>(data);
     const SDL_Keycode code = event->key.keysym.sym;
-    if (const std::optional<core::Key> key = to_key(code)) {
+    if (const std::optional<core::Key> key = simulator::to_key(code)) {
         apply(inputs.keys, {*key, event->type == SDL_KEYDOWN});
     }
     else if (event->type == SDL_KEYDOWN && (code == SDLK_h || code == SDLK_b)) {
@@ -167,6 +133,7 @@ int main(int argc, char* argv[])
         return core::Card{std::filesystem::is_directory(card_path), std::move(opened)};
     }};
     ui::Covers covers{[&library]() { return library ? &*library : nullptr; }};
+    ui::Renderer renderer{lv_screen_active(), covers};
     app.load();
     std::uint32_t off_at = 0;
 
@@ -199,7 +166,7 @@ int main(int argc, char* argv[])
             }
         }
         if (dirty || lv_tick_get() - drawn_at >= redraw_ms) {
-            ui::render(lv_screen_active(), app.view(), covers);
+            renderer.render(app.view());
             drawn_at = lv_tick_get();
             dirty = false;
         }

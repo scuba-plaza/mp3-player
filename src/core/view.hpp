@@ -38,6 +38,8 @@ struct ViewRow {
     std::optional<Color> tile;
     std::optional<std::uint16_t> cover;
     std::optional<Mosaic> mosaic;
+
+    bool operator==(const ViewRow&) const = default;
 };
 
 enum class Layout : std::uint8_t {
@@ -56,11 +58,15 @@ struct Strip {
     std::string kind;
     std::optional<std::uint16_t> cover;
     std::optional<Mosaic> mosaic;
+
+    bool operator==(const Strip&) const = default;
 };
 
 struct Empty {
     std::string title;
     std::string body;
+
+    bool operator==(const Empty&) const = default;
 };
 
 struct NowPlayingView {
@@ -73,6 +79,8 @@ struct NowPlayingView {
     bool seeking = false;
     std::string mode;
     std::optional<std::uint16_t> cover;
+
+    bool operator==(const NowPlayingView&) const = default;
 };
 
 struct LetterGridView {
@@ -81,12 +89,16 @@ struct LetterGridView {
     std::vector<bool> enabled;
     std::string count;
     std::vector<ViewRow> preview_rows;
+
+    bool operator==(const LetterGridView&) const = default;
 };
 
 struct StatusView {
     std::string device;
     std::uint8_t battery = 82;
     bool connected = true;
+
+    bool operator==(const StatusView&) const = default;
 };
 
 struct View {
@@ -110,6 +122,8 @@ struct View {
     std::optional<std::string> toast;
     std::optional<std::uint8_t> volume;
     std::optional<char> bubble;
+
+    bool operator==(const View&) const = default;
 };
 
 }

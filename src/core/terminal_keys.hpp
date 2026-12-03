@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -23,7 +24,15 @@ public:
 
     void feed(std::uint8_t byte, std::uint32_t now_ms)
     {
+        if (byte == static_cast<std::uint8_t>(remote_start)) {
+            state_ = State::Remote;
+            line_.clear();
+            return;
+        }
         switch (state_) {
+        case State::Remote:
+            remote(static_cast<char>(byte), now_ms);
+            return;
         case State::Escape:
             if (byte == '[') {
                 state_ = State::Csi;
@@ -89,7 +98,24 @@ private:
         Escape,
         Csi,
         Ss3,
+        Remote,
     };
+
+    static constexpr std::size_t longest_line = 16;
+
+    void remote(char byte, std::uint32_t now_ms)
+    {
+        line_ += byte;
+        if (byte == '\n') {
+            state_ = State::Idle;
+            if (const std::optional<Edge> edge = parse_line(line_)) {
+                pending_.push_back({*edge, now_ms});
+            }
+        }
+        else if (line_.size() >= longest_line) {
+            state_ = State::Idle;
+        }
+    }
 
     void start(Key key, std::uint32_t duration_ms, std::uint32_t now_ms)
     {
@@ -168,6 +194,7 @@ private:
 
     State state_ = State::Idle;
     std::string params_;
+    std::string line_;
     std::uint32_t escape_at_ms_ = 0;
     std::vector<TimedEdge> pending_;
 };

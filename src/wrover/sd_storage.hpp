@@ -7,20 +7,20 @@
 #include <string_view>
 #include <vector>
 
-#include <LittleFS.h>
+#include <SD.h>
 
 #include "platform/storage.hpp"
 
 namespace wrover {
 
-class FlashStorage final : public platform::Storage {
+class SdStorage final : public platform::Storage {
 public:
     bool write(std::string_view name, std::span<const std::uint8_t> data) override
     {
-        if (!LittleFS.exists(folder) && !LittleFS.mkdir(folder)) {
+        if (!SD.exists(folder) && !SD.mkdir(folder)) {
             return false;
         }
-        File handle = LittleFS.open(path(name).c_str(), "w");
+        File handle = SD.open(path(name).c_str(), "w");
         if (!handle) {
             return false;
         }
@@ -29,7 +29,7 @@ public:
 
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> read(std::string_view name) const override
     {
-        File handle = LittleFS.open(path(name).c_str(), "r");
+        File handle = SD.open(path(name).c_str(), "r");
         if (!handle) {
             return std::nullopt;
         }

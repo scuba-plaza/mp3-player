@@ -272,27 +272,19 @@ void main_menu_strip(lv_obj_t* screen, std::int32_t y, const std::string& song, 
     lv_obj_align(play, LV_ALIGN_RIGHT_MID, -theme::edge, 0);
 }
 
-void row_list(lv_obj_t* screen, std::int32_t y, RowSize size, const std::vector<RowView>& rows, std::optional<std::size_t> focus, const core::Tinted& tint, Covers& covers)
+void row_box(lv_obj_t* screen, std::int32_t y, std::int32_t height, const RowView& view, std::optional<core::Color> highlight, Covers& covers)
 {
-    const std::int32_t height = row_height(size);
-    std::int32_t top = y;
-    for (std::size_t i = 0; i < rows.size() && top < theme::screen_height; ++i) {
-        const RowView& view = rows[i];
-        const std::int32_t h = view.look == RowLook::Label ? theme::label_row : height;
-        lv_obj_t* row = box(screen, 0, top, theme::screen_width, h);
-        const bool focused = focus == i;
-        if (focused) {
-            lv_obj_set_style_bg_color(row, color(tint.tint), LV_PART_MAIN);
-            lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
-        }
-        if (view.look != RowLook::Label && view.look != RowLook::Menu && view.look != RowLook::Choice) {
-            lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
-            lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
-            lv_obj_set_style_border_color(row, theme::rule, LV_PART_MAIN);
-        }
-        fill_row(row, view, focused, covers);
-        top += h;
+    lv_obj_t* row = box(screen, 0, y, theme::screen_width, height);
+    if (highlight) {
+        lv_obj_set_style_bg_color(row, color(*highlight), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
     }
+    if (view.look != RowLook::Label && view.look != RowLook::Menu && view.look != RowLook::Choice) {
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
+        lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
+        lv_obj_set_style_border_color(row, theme::rule, LV_PART_MAIN);
+    }
+    fill_row(row, view, highlight.has_value(), covers);
 }
 
 void empty_state(lv_obj_t* screen, std::int32_t y, const std::string& title, const std::string& body)
@@ -346,28 +338,34 @@ void volume_bar(lv_obj_t* screen, std::uint8_t volume, const core::Tinted& tint)
     lv_obj_set_style_radius(fill, 2, LV_PART_MAIN);
 }
 
-void progress_bar(lv_obj_t* screen, std::uint32_t position_ms, std::uint32_t length_ms, bool seeking, const core::Tinted& tint)
+Progress progress_of(std::uint32_t position_ms, std::uint32_t length_ms, bool seeking)
 {
     const std::int32_t width = theme::screen_width - 2 * theme::edge;
-    const std::int32_t height = seeking ? 8 : 4;
+    const std::int32_t filled = length_ms == 0 ? 0 : static_cast<std::int32_t>(static_cast<std::int64_t>(width) * std::min(position_ms, length_ms) / length_ms);
+    return {filled, seeking, core::clock(position_ms), "−" + core::clock(length_ms - std::min(position_ms, length_ms))};
+}
+
+void progress_bar(lv_obj_t* screen, const Progress& progress, const core::Tinted& tint)
+{
+    const std::int32_t width = theme::screen_width - 2 * theme::edge;
+    const std::int32_t height = progress.seeking ? 8 : 4;
     lv_obj_t* track = box(screen, theme::edge, theme::progress_y - height / 2 + 2, width, height);
     lv_obj_set_style_bg_color(track, color(tint.progress_track), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(track, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(track, height / 2, LV_PART_MAIN);
-    const std::int32_t filled = length_ms == 0 ? 0 : static_cast<std::int32_t>(static_cast<std::int64_t>(width) * std::min(position_ms, length_ms) / length_ms);
-    lv_obj_t* fill = box(track, 0, 0, filled, height);
+    lv_obj_t* fill = box(track, 0, 0, progress.filled, height);
     lv_obj_set_style_bg_color(fill, color(tint.tint), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(fill, height / 2, LV_PART_MAIN);
-    if (seeking) {
-        lv_obj_t* knob = box(screen, theme::edge + filled - 7, theme::progress_y - 5, 14, 14);
+    if (progress.seeking) {
+        lv_obj_t* knob = box(screen, theme::edge + progress.filled - 7, theme::progress_y - 5, 14, 14);
         lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, LV_PART_MAIN);
         lv_obj_set_style_bg_color(knob, color(tint.tint), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, LV_PART_MAIN);
     }
-    lv_obj_t* elapsed = text(screen, core::clock(position_ms), plex_12, theme::secondary);
+    lv_obj_t* elapsed = text(screen, progress.elapsed, plex_12, theme::secondary);
     lv_obj_set_pos(elapsed, theme::edge, theme::progress_y + 10);
-    lv_obj_t* left = text(screen, "−" + core::clock(length_ms - std::min(position_ms, length_ms)), plex_12, theme::secondary);
+    lv_obj_t* left = text(screen, progress.remaining, plex_12, theme::secondary);
     lv_obj_align(left, LV_ALIGN_TOP_RIGHT, -theme::edge, theme::progress_y + 10);
 }
 

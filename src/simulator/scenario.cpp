@@ -91,6 +91,7 @@ public:
             return core::Card{std::filesystem::is_directory(card_path), std::move(opened)};
         }}
         , covers_{[this]() { return library_ ? &*library_ : nullptr; }}
+        , renderer_{lv_screen_active(), covers_}
     {
         active_clock = &clock_;
     }
@@ -168,7 +169,7 @@ public:
 
     bool shoot(const std::string& path)
     {
-        ui::render(lv_screen_active(), app_.view(), covers_);
+        renderer_.render(app_.view());
         lv_draw_buf_t* buffer = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
         if (buffer == nullptr) {
             return false;
@@ -223,6 +224,7 @@ private:
     platform::FakeBluetooth bluetooth_;
     core::App app_;
     ui::Covers covers_;
+    ui::Renderer renderer_;
     core::KeyRecognizer keys_;
 };
 

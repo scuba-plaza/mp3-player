@@ -24,10 +24,10 @@
 #include "ui/covers.hpp"
 #include "ui/render.hpp"
 #include "wrover/display.hpp"
-#include "wrover/flash_card.hpp"
-#include "wrover/flash_storage.hpp"
 #include "wrover/millis_clock.hpp"
 #include "wrover/pins.hpp"
+#include "wrover/sd_card.hpp"
+#include "wrover/sd_storage.hpp"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
@@ -43,8 +43,13 @@ constexpr std::size_t buffer_bytes = wrover::Display::panel_width * buffer_lines
 void flush(lv_display_t* display, const lv_area_t* area, std::uint8_t* pixels)
 {
     wrover::Display& tft = *static_cast<wrover::Display*>(lv_display_get_user_data(display));
-    tft.pushImageDMA(area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area), reinterpret_cast<lgfx::rgb565_t*>(pixels));
-    lv_display_flush_ready(display);
+    lv_draw_rgb565_swap(pixels, lv_area_get_size(area));
+    tft.pushImageDMA(area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area), reinterpret_cast<const lgfx::swap565_t*>(pixels));
+}
+
+void wait_for_flush(lv_display_t* display)
+{
+    static_cast<wrover::Display*>(lv_display_get_user_data(display))->waitDMA();
 }
 
 std::uint32_t tick()
@@ -69,13 +74,16 @@ public:
         void* second = heap_caps_malloc(buffer_bytes, MALLOC_CAP_DMA);
         lv_display_set_buffers(screen, first, second, buffer_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
         lv_display_set_flush_cb(screen, flush);
+        lv_display_set_flush_wait_cb(screen, wait_for_flush);
         lv_display_set_user_data(screen, &display_);
+        renderer_.emplace(lv_screen_active(), covers_);
 
         for (const wrover::pins::Button& button : wrover::pins::buttons) {
             pinMode(button.pin, INPUT_PULLUP);
         }
         app_.set_battery(placeholder_battery);
         app_.load();
+        Serial.printf("sd card %s\n", card_.mounted() ? "mounted" : "not mounted");
     }
 
     void step()
@@ -108,7 +116,7 @@ public:
             }
         }
         if (dirty_ || now - drawn_at_ >= redraw_ms) {
-            ui::render(lv_screen_active(), app_.view(), covers_);
+            renderer_->render(app_.view());
             drawn_at_ = now;
             dirty_ = false;
         }
@@ -142,8 +150,8 @@ private:
     }
 
     wrover::MillisClock clock_;
-    wrover::FlashCard card_;
-    wrover::FlashStorage storage_;
+    wrover::SdCard card_;
+    wrover::SdStorage storage_;
     wrover::Display display_;
     std::optional<core::Library> library_;
     platform::FakeAudio audio_{clock_, [this](core::TrackId track) {
@@ -152,6 +160,7 @@ private:
     core::Player player_{audio_, clock_};
     platform::FakeBluetooth bluetooth_{clock_, {"Aria Buds 2", "Car speaker", "Kitchen speaker"}, "Aria Buds 2", {"Aria Buds 2", "Car speaker", "Desk headset"}, {"Desk headset"}};
     core::App app_{player_, clock_, storage_, bluetooth_, [this]() {
+        card_.mount();
         std::expected<core::Library, core::LibraryError> opened = core::Library::open(card_);
         library_.reset();
         if (opened) {
@@ -160,6 +169,7 @@ private:
         return core::Card{card_.mounted(), std::move(opened)};
     }};
     ui::Covers covers_{[this]() { return library_ ? &*library_ : nullptr; }};
+    std::optional<ui::Renderer> renderer_;
     std::array<core::Debouncer, wrover::pins::buttons.size()> debouncers_{};
     core::KeyRecognizer keys_;
     core::TerminalKeys terminal_;

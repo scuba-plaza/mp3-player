@@ -4,7 +4,7 @@
 
 #include <unistd.h>
 
-namespace simulator {
+namespace platform {
 
 class FileDescriptor {
 public:

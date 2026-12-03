@@ -1,5 +1,6 @@
 #include <unity.h>
 
+#include <algorithm>
 #include <string_view>
 #include <vector>
 
@@ -152,6 +153,40 @@ void a_second_tap_read_after_a_stall_is_not_dropped()
     TEST_ASSERT_TRUE((second[0] == core::KeyEvent{Key::Down, core::Press::Short}));
 }
 
+void remote_messages_press_and_release_exactly_when_they_arrive()
+{
+    core::TerminalKeys keys;
+    feed(keys, core::to_remote({Key::Down, true}), 100);
+    assert_edges({{Key::Down, true}}, keys.take(100));
+    assert_edges({}, keys.take(5000));
+    feed(keys, core::to_remote({Key::Down, false}), 6000);
+    assert_edges({{Key::Down, false}}, keys.take(6000));
+}
+
+void a_second_key_leaves_a_remotely_held_key_scrolling()
+{
+    core::TerminalKeys keys;
+    core::KeyRecognizer recognizer;
+    feed(keys, core::to_remote({Key::Down, true}), 0);
+    TEST_ASSERT_TRUE(step(keys, recognizer, 0).empty());
+    TEST_ASSERT_FALSE(step(keys, recognizer, 600).empty());
+    feed(keys, core::to_remote({Key::VolumeUp, true}), 610);
+    feed(keys, core::to_remote({Key::VolumeUp, false}), 610);
+    const std::vector<core::KeyEvent> tapped = step(keys, recognizer, 610);
+    TEST_ASSERT_TRUE(std::ranges::find(tapped, core::KeyEvent{Key::VolumeUp, core::Press::Short}) != tapped.end());
+    const std::vector<core::KeyEvent> after = step(keys, recognizer, 900);
+    TEST_ASSERT_TRUE(std::ranges::find(after, core::KeyEvent{Key::Down, core::Press::Repeat}) != after.end());
+}
+
+void a_broken_remote_message_is_dropped_and_typing_still_works()
+{
+    core::TerminalKeys keys;
+    feed(keys, "\x01+NOPE\n", 0);
+    assert_edges({}, keys.take(0));
+    feed(keys, "\x01+DOWNDOWNDOWNDOWNDOWNc", 10);
+    assert_edges({{Key::Context, true}}, keys.take(10));
+}
+
 void unknown_bytes_and_sequences_are_ignored()
 {
     core::TerminalKeys keys;
@@ -182,6 +217,9 @@ int main()
     RUN_TEST(a_lone_escape_is_back_once_nothing_follows);
     RUN_TEST(a_tap_stays_short_when_the_release_is_taken_late);
     RUN_TEST(a_second_tap_read_after_a_stall_is_not_dropped);
+    RUN_TEST(remote_messages_press_and_release_exactly_when_they_arrive);
+    RUN_TEST(a_second_key_leaves_a_remotely_held_key_scrolling);
+    RUN_TEST(a_broken_remote_message_is_dropped_and_typing_still_works);
     RUN_TEST(unknown_bytes_and_sequences_are_ignored);
     RUN_TEST(bytes_after_an_ignored_sequence_still_work);
     return UNITY_END();
