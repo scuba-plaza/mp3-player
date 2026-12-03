@@ -1,0 +1,171 @@
+#include <Arduino.h>
+#include <esp_heap_caps.h>
+#include <esp_sleep.h>
+#include <lvgl.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <optional>
+#include <utility>
+
+#include "core/app.hpp"
+#include "core/debouncer.hpp"
+#include "core/key.hpp"
+#include "core/key_recognizer.hpp"
+#include "core/library.hpp"
+#include "core/player.hpp"
+#include "platform/fake_audio.hpp"
+#include "platform/fake_bluetooth.hpp"
+#include "ui/covers.hpp"
+#include "ui/render.hpp"
+#include "wrover/display.hpp"
+#include "wrover/flash_card.hpp"
+#include "wrover/flash_storage.hpp"
+#include "wrover/millis_clock.hpp"
+#include "wrover/pins.hpp"
+
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
+namespace {
+
+constexpr std::uint32_t redraw_ms = 250;
+constexpr std::uint32_t power_off_delay_ms = 1000;
+constexpr std::uint32_t loop_delay_ms = 5;
+constexpr std::uint8_t placeholder_battery = 100;
+constexpr std::size_t buffer_lines = 40;
+constexpr std::size_t buffer_bytes = wrover::Display::panel_width * buffer_lines * sizeof(std::uint16_t);
+
+void flush(lv_display_t* display, const lv_area_t* area, std::uint8_t* pixels)
+{
+    wrover::Display& tft = *static_cast<wrover::Display*>(lv_display_get_user_data(display));
+    tft.pushImageDMA(area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area), reinterpret_cast<lgfx::rgb565_t*>(pixels));
+    lv_display_flush_ready(display);
+}
+
+std::uint32_t tick()
+{
+    return millis();
+}
+
+class Firmware {
+public:
+    Firmware()
+    {
+        display_.init();
+        display_.setRotation(wrover::Display::rotation);
+        display_.fillScreen(TFT_BLACK);
+        display_.startWrite();
+
+        lv_init();
+        lv_tick_set_cb(tick);
+        lv_display_t* screen = lv_display_create(wrover::Display::panel_width, wrover::Display::panel_height);
+        lv_display_set_color_format(screen, LV_COLOR_FORMAT_RGB565);
+        void* first = heap_caps_malloc(buffer_bytes, MALLOC_CAP_DMA);
+        void* second = heap_caps_malloc(buffer_bytes, MALLOC_CAP_DMA);
+        lv_display_set_buffers(screen, first, second, buffer_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+        lv_display_set_flush_cb(screen, flush);
+        lv_display_set_user_data(screen, &display_);
+
+        for (const wrover::pins::Button& button : wrover::pins::buttons) {
+            pinMode(button.pin, INPUT_PULLUP);
+        }
+        app_.set_battery(placeholder_battery);
+        app_.load();
+    }
+
+    void step()
+    {
+        const std::uint32_t now = millis();
+        for (std::size_t i = 0; i < wrover::pins::buttons.size(); ++i) {
+            const wrover::pins::Button& button = wrover::pins::buttons[i];
+            const bool down = digitalRead(button.pin) == LOW;
+            if (const std::optional<bool> edge = debouncers_[i].update(down, now)) {
+                if (*edge) {
+                    keys_.press(button.key, now);
+                }
+                else {
+                    keys_.release(button.key, now);
+                }
+            }
+        }
+        for (const core::KeyEvent event : keys_.take(now)) {
+            app_.handle(event);
+            dirty_ = true;
+        }
+        app_.tick();
+        if (app_.powered_off()) {
+            if (off_at_ == 0) {
+                off_at_ = now;
+            }
+            else if (now - off_at_ >= power_off_delay_ms) {
+                sleep();
+            }
+        }
+        if (dirty_ || now - drawn_at_ >= redraw_ms) {
+            ui::render(lv_screen_active(), app_.view(), covers_);
+            drawn_at_ = now;
+            dirty_ = false;
+        }
+        lv_timer_handler();
+        delay(loop_delay_ms);
+    }
+
+private:
+    static constexpr std::uint8_t power_pin = 0;
+
+    void sleep()
+    {
+        display_.waitDMA();
+        display_.endWrite();
+        display_.sleep();
+        while (digitalRead(power_pin) == LOW) {
+            delay(10);
+        }
+        esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(power_pin), 0);
+        esp_deep_sleep_start();
+    }
+
+    wrover::MillisClock clock_;
+    wrover::FlashCard card_;
+    wrover::FlashStorage storage_;
+    wrover::Display display_;
+    std::optional<core::Library> library_;
+    platform::FakeAudio audio_{clock_, [this](core::TrackId track) {
+        return library_ ? library_->track(static_cast<std::uint16_t>(track)).length_ms : 0U;
+    }};
+    core::Player player_{audio_, clock_};
+    platform::FakeBluetooth bluetooth_{clock_, {"Aria Buds 2", "Car speaker", "Kitchen speaker"}, "Aria Buds 2", {"Aria Buds 2", "Car speaker", "Desk headset"}, {"Desk headset"}};
+    core::App app_{player_, clock_, storage_, bluetooth_, [this]() {
+        std::expected<core::Library, core::LibraryError> opened = core::Library::open(card_);
+        library_.reset();
+        if (opened) {
+            library_.emplace(*opened);
+        }
+        return core::Card{card_.mounted(), std::move(opened)};
+    }};
+    ui::Covers covers_{[this]() { return library_ ? &*library_ : nullptr; }};
+    std::array<core::Debouncer, wrover::pins::buttons.size()> debouncers_{};
+    core::KeyRecognizer keys_;
+    std::uint32_t off_at_ = 0;
+    std::uint32_t drawn_at_ = 0;
+    bool dirty_ = true;
+};
+
+std::optional<Firmware> firmware;
+
+}
+
+void setup()
+{
+    Serial.begin(115200);
+    Serial.printf("psram %u bytes, heap %u bytes\n", static_cast<unsigned>(ESP.getPsramSize()), static_cast<unsigned>(ESP.getFreeHeap()));
+    firmware.emplace();
+}
+
+void loop()
+{
+    firmware->step();
+}

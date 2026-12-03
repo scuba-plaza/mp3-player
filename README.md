@@ -5,7 +5,8 @@ Firmware and desktop simulator for a pocket MP3 player. The simulator runs
 the whole player interface in a 240x280 window over a library card folder
 made by music-manager, with fake audio and a fake Bluetooth. The ESP32-C3
 Super Mini board sends its button presses over USB serial so the simulator
-can be driven from real buttons.
+can be driven from real buttons. The WROVER firmware runs the same
+interface on a real 1.69" display.
 
 
 Hardware
@@ -23,10 +24,55 @@ A press sends +UP, +RIGHT, +DOWN or +LEFT and a release sends the same name
 after a minus, each with a newline, at 115200 baud.
 
 
+WROVER and display
+------------------
+
+ESP32-DevKitC WROVER with the 1.69" 240x280 ST7789 display module. Pin
+names are the ones printed on the board.
+
+    display GND    GND
+    display VCC    3V3
+    display SCL    IO18
+    display SDA    IO23
+    display RES    IO22
+    display DC     IO21
+    display CS     IO5
+    display BLK    3V3
+
+Buttons connect a GPIO to GND and use the internal pull-ups:
+
+    IO32   up
+    IO33   down
+    IO25   left
+    IO26   right
+    IO27   center
+    IO4    back
+    IO0    power, the BOOT button on the board
+
+IO12, IO13, IO14 and IO15 stay free for the SD card module on its own SPI
+bus. IO16 and IO17 belong to the board's PSRAM.
+
+Check the wiring first with the display test, which draws a white frame,
+four coloured corner squares and the words TOP and BOTTOM:
+
+    pio run -e wrover_display -t upload
+
+Then build and flash the player and the demo library, the card in
+fixtures/card, which goes into the board's flash:
+
+    pio run -e wrover -t upload
+    pio run -e wrover -t uploadfs
+    pio device monitor
+
+Without the second command the player shows "No card". The audio, the
+Bluetooth devices and the battery level are still fake.
+
+
 Layout
 ------
 
-    platformio.ini     build environments: device and simulator
+    platformio.ini     build environments: device, wrover, wrover_display,
+                       simulator, test and test_ui
     unflags.py         applies build_unflags to the framework's flags
     flake.nix          development shell
     .envrc             loads the development shell through direnv
@@ -35,7 +81,9 @@ Layout
     src/platform/      card, storage, audio, clock and Bluetooth interfaces
                        with their fakes and folder-backed versions
     src/ui/            draws a View with LVGL; fonts and the cover cache
-    src/device/        firmware
+    src/device/        ESP32-C3 key sender
+    src/wrover/        WROVER firmware: display, buttons, flash card
+    src/wrover_display/ WROVER display test
     src/simulator/     desktop program and serial port
     test/              host tests of src/core
     fixtures/card/     library card used by the tests and the simulator
