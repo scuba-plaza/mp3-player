@@ -133,7 +133,8 @@ player reads only as many as `custom_bt_stream_endpoints` in platformio.ini
 allows. The stock Arduino libraries stop at 3, which can hide SBC, the codec
 the player sends, so the build recompiles the affected Bluetooth files with
 the higher limit (bt_endpoints.py). Their source comes from the flake, so
-build env:wrover and env:wrover_debug inside `nix develop`. After an update
+build env:wrover and env:wrover_debug inside `nix develop`, or with the sources
+that scripts/esp-idf-bt.sh fetches (see Continuous integration). After an update
 of the Arduino libraries, set `espIdfRevision` in flake.nix to the full form
 of the ESP-IDF revision in their versions.txt and update the source hash next
 to it. The build stops if the revision or the list of affected files no
@@ -256,8 +257,7 @@ Layout
     docs/card-format.md the PLAYER/ folder the player reads
     docs/hardware-tests.md what has been observed on real hardware
     scripts/fonts.sh   converts IBM Plex Sans into the LVGL fonts
-    scripts/esp-idf-bt.sh
-                       fetches the ESP-IDF Bluetooth sources that flake.nix
+    scripts/esp-idf-bt.sh fetches the ESP-IDF Bluetooth sources that flake.nix
                        pins, for builds outside nix develop
     .github/           CI workflows and the setup they share
 
@@ -317,15 +317,42 @@ Continuous integration
 ----------------------
 
 GitHub Actions builds every environment and runs the host tests on each pull
-request and each push to main (.github/workflows/ci.yml). It uses plain
-PlatformIO, pinned in .github/requirements.txt, instead of nix develop, which
-is faster there because the shell would also fetch the font tools and the
-fonts. scripts/esp-idf-bt.sh reads `espIdfRevision` from flake.nix, so the
-pinned ESP-IDF revision lives in one place, and .github/workflows/flake.yml
-checks that the flake still builds and that PlatformIO there is the pinned
-version. To build the same way on a machine without Nix, install that
-PlatformIO and g++ 14, then:
+request, merge queue entry and push to main (.github/workflows/ci.yml). A pull
+request that changes only docs/ or Markdown files skips the builds and tests.
+`CI` is the check to require in branch protection: it fails unless every
+build and test succeeded, or unless the change was docs only and they were
+skipped.
+
+CI uses plain PlatformIO with g++ 14 instead of nix develop. PlatformIO is
+installed from .github/requirements.txt, which pins every package with its
+hash and is generated from .github/requirements.in:
+
+    pip-compile --generate-hashes --no-annotate --no-header --strip-extras \
+        --output-file .github/requirements.txt .github/requirements.in
+
+Run it with the Python minor version that .github/actions/setup uses. The
+simulator and remote environments are built in one job and are the only ones
+that install SDL2 and pkg-config. The wrover job keeps firmware.bin and
+firmware.elf as an artifact for seven days.
+
+scripts/esp-idf-bt.sh reads `espIdfRevision` from flake.nix, so the pinned
+ESP-IDF revision lives in one place. .github/workflows/flake.yml checks that
+the flake's shell evaluates, that it fetches the same revision, that PlatformIO
+there is the version pinned in requirements.txt, and that the remote
+environment builds with the shell's gcc and SDL2. That job has to lift the
+runner's AppArmor restriction on user namespaces for PlatformIO's sandbox.
+Dependabot proposes weekly updates of the actions and of requirements.txt
+(.github/dependabot.yml). When it raises the PlatformIO pin, the Flake check
+fails until nixpkgs ships the same version, on purpose.
+
+To build the firmware the same way on a machine without Nix, install
+PlatformIO from requirements.txt and, for the simulator and remote
+environments, g++ 14, libsdl2-dev and pkg-config. The wrover environments need
+no host compiler:
 
     scripts/esp-idf-bt.sh fetch ~/esp-idf-bt
-    export $(scripts/esp-idf-bt.sh env ~/esp-idf-bt)
+    while IFS= read -r line; do export "$line"; done < <(scripts/esp-idf-bt.sh env ~/esp-idf-bt)
     pio run -e wrover
+
+fetch refuses a directory that is not empty unless it already is a checkout of
+the ESP-IDF repository.
