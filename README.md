@@ -3,25 +3,9 @@ MP3 Player
 
 Firmware and desktop simulator for a pocket MP3 player. The simulator runs
 the whole player interface in a 240x280 window over a library card folder
-made by music-manager, with fake audio and a fake Bluetooth. The ESP32-C3
-Super Mini board sends its button presses over USB serial so the simulator
-can be driven from real buttons. The WROVER firmware runs the same
-interface on a real 1.69" display, over a library on a microSD card.
-
-
-Hardware
---------
-
-ESP32-C3 Super Mini on native USB, seen as /dev/ttyACM0. Buttons connect a
-GPIO to GND and use the internal pull-ups:
-
-    GPIO 5     up
-    GPIO 6     right
-    GPIO 20    down
-    GPIO 21    left
-
-A press sends +UP, +RIGHT, +DOWN or +LEFT and a release sends the same name
-after a minus, each with a newline, at 115200 baud.
+made by music-manager, with fake audio and a fake Bluetooth. The WROVER
+firmware runs the same interface on a real 1.69" display, over a library on
+a microSD card.
 
 
 WROVER, display and SD card
@@ -145,7 +129,7 @@ c, = and -, and p.
 Layout
 ------
 
-    platformio.ini     build environments: device, wrover, wrover_display,
+    platformio.ini     build environments: wrover, wrover_display,
                        wrover_sd, simulator, remote, test and test_ui
     unflags.py         applies build_unflags to the framework's flags
     bt_endpoints.py    rebuilds part of the Bluetooth library for env:wrover
@@ -159,13 +143,13 @@ Layout
                        folder-backed versions, and the block cache for card
                        reads
     src/ui/            draws a View with LVGL; fonts and the cover cache
-    src/device/        ESP32-C3 key sender
     src/wrover/        WROVER firmware: display, buttons, SD card, MP3
                        decoder and Bluetooth audio
     src/wrover_display/ WROVER display test
     src/wrover_sd/     WROVER SD card check
-    src/simulator/     desktop program and serial port
+    src/simulator/     desktop program
     src/remote/        laptop window that sends key presses to the WROVER
+                       and its serial port
     test/              host tests of src/core and src/platform
     fixtures/card/     library card used by the tests and the simulator
     fixtures/arabic-card/ the same card with two Arabic albums
@@ -188,7 +172,7 @@ Without direnv, enter it with:
 
 Build and upload the firmware:
 
-    pio run -e device -t upload
+    pio run -e wrover -t upload
 
 Build and run the simulator:
 
@@ -198,12 +182,12 @@ Run the host tests:
 
     pio test -e test
 
-The simulator reads /dev/ttyACM0 and the card in fixtures/card. Pass a port
-and a card folder to use others:
+The simulator reads the card in fixtures/card. Pass a card folder to use
+another:
 
-    .pio/build/simulator/program /dev/null fixtures/arabic-card
+    .pio/build/simulator/program fixtures/arabic-card
 
-Without a port it runs with the keyboard only. Its keys:
+Its keys:
 
     arrows             Up, Down, Left, Right
     Return, Space      Center

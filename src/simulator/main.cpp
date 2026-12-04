@@ -2,11 +2,8 @@
 #include <lvgl.h>
 
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <optional>
-#include <print>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -16,7 +13,6 @@
 #include "core/protocol.hpp"
 #include "simulator/keymap.hpp"
 #include "simulator/scenario.hpp"
-#include "simulator/serial_port.hpp"
 #include "core/app.hpp"
 #include "core/library.hpp"
 #include "core/player.hpp"
@@ -32,21 +28,10 @@ namespace {
 
 constexpr std::int32_t screen_width = 240;
 constexpr std::int32_t screen_height = 280;
-constexpr const char* default_port = "/dev/ttyACM0";
 constexpr const char* default_card = "fixtures/card";
 constexpr std::uint32_t redraw_ms = 250;
 constexpr std::uint32_t power_off_delay_ms = 1000;
 constexpr const char* state_folder = ".pio/simulator-state";
-
-std::optional<simulator::SerialPort> open_port(const char* path)
-{
-    auto port = simulator::SerialPort::open(path);
-    if (!port) {
-        std::println(stderr, "{}: {}, using the keyboard only", path, port.error().message());
-        return std::nullopt;
-    }
-    return std::move(*port);
-}
 
 void apply(core::KeyRecognizer& keys, core::Edge edge)
 {
@@ -55,24 +40,6 @@ void apply(core::KeyRecognizer& keys, core::Edge edge)
     }
     else {
         keys.release(edge.key, lv_tick_get());
-    }
-}
-
-void forward_lines(std::optional<simulator::SerialPort>& port, const char* path, core::KeyRecognizer& keys)
-{
-    if (!port) {
-        return;
-    }
-    const auto lines = port->read_lines();
-    if (!lines) {
-        std::println(stderr, "{}: connection lost", path);
-        port.reset();
-        return;
-    }
-    for (const std::string& line : *lines) {
-        if (const auto edge = core::parse_line(line)) {
-            apply(keys, *edge);
-        }
     }
 }
 
@@ -104,9 +71,7 @@ int main(int argc, char* argv[])
     if (argc == 4 && std::string_view{argv[1]} == "--scenarios") {
         return simulator::run_scenarios(argv[2], argv[3]);
     }
-    const char* path = argc > 1 ? argv[1] : default_port;
-    const char* card_path = argc > 2 ? argv[2] : default_card;
-    std::optional<simulator::SerialPort> port = open_port(path);
+    const char* card_path = argc > 1 ? argv[1] : default_card;
 
     lv_init();
     lv_sdl_window_create(screen_width, screen_height);
@@ -140,7 +105,6 @@ int main(int argc, char* argv[])
     std::uint32_t drawn_at = 0;
     bool dirty = true;
     while (true) {
-        forward_lines(port, path, keys);
         for (const core::KeyEvent event : keys.take(lv_tick_get())) {
             app.handle(event);
             dirty = true;

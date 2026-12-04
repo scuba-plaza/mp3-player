@@ -1,5 +1,5 @@
 {
-  description = "ESP32-C3 MP3 player";
+  description = "MP3 player";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 

@@ -11,8 +11,8 @@
 
 #include "core/held_keys.hpp"
 #include "core/key.hpp"
+#include "remote/serial_port.hpp"
 #include "simulator/keymap.hpp"
-#include "simulator/serial_port.hpp"
 
 namespace {
 
@@ -51,7 +51,7 @@ using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
     return SDL_FillRect(surface, nullptr, SDL_MapRGB(surface->format, background, background, background)) == 0 && SDL_UpdateWindowSurface(window) == 0;
 }
 
-[[nodiscard]] int run(simulator::SerialPort& port, const char* path)
+[[nodiscard]] int run(remote::SerialPort& port, const char* path)
 {
     const std::string title = std::format("MP3 remote - {}", path);
     const Window window{SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, window_width, window_height, SDL_WINDOW_SHOWN), SDL_DestroyWindow};
@@ -94,7 +94,7 @@ using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
 int main(int argc, char* argv[])
 {
     const char* path = argc > 1 ? argv[1] : default_port;
-    auto port = simulator::SerialPort::open(path);
+    auto port = remote::SerialPort::open(path);
     if (!port) {
         std::println(stderr, "{}: {}", path, port.error().message());
         return 1;

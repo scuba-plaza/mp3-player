@@ -1,4 +1,4 @@
-#include "simulator/serial_port.hpp"
+#include "remote/serial_port.hpp"
 
 #include <array>
 #include <cerrno>
@@ -9,7 +9,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-namespace simulator {
+namespace remote {
 namespace {
 
 std::error_code last_error()

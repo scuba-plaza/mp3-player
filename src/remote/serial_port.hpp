@@ -9,7 +9,7 @@
 
 #include "platform/file_descriptor.hpp"
 
-namespace simulator {
+namespace remote {
 
 class SerialPort {
 public:
