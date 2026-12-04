@@ -83,8 +83,44 @@ Then build and flash the player:
 
 The player keeps its session and settings in a STATE folder on the card.
 Without a card it shows "No memory card"; insert one and press center to
-try again. The audio, the Bluetooth devices and the battery level are still
-fake.
+try again. The battery level is still fake.
+
+
+Music and headphones
+--------------------
+
+The WROVER firmware plays the MP3 file each track record names, from the
+root of the card, over Bluetooth (A2DP with SBC) to headphones or a
+speaker. A song whose file is missing is skipped after two seconds.
+
+To pair, put the headphones in pairing mode, open Settings, Bluetooth,
+"Scan for new devices", and press Center on their name. Context on
+a device offers Disconnect and Forget device.
+
+Headphones reconnect by calling the player, which takes calls whenever no link
+is up or being set up. The player calls on its own only when they are unlikely
+to: once to the last device when it starts; after a link is lost, for example
+out of range, a few times within 20 seconds; and once, over their own link,
+when a paired device opens one and nothing is connected 4 seconds later.
+Switching the headphones off makes the player only listen. Choosing a device
+in the menu calls it until you cancel or the player gives up after 15 seconds.
+
+Play, pause, next and previous on the headphones work, and headphones that
+support absolute volume share one volume with the player.
+
+Headphones list their audio endpoints, one per codec and direction, and the
+player reads only as many as `custom_bt_stream_endpoints` in platformio.ini
+allows. The stock Arduino libraries stop at 3, which can hide SBC, the codec
+the player sends, so the build recompiles the affected Bluetooth files with
+the higher limit (bt_endpoints.py). Their source comes from the flake, so
+build env:wrover inside `nix develop`. After an update of the Arduino
+libraries, set `espIdfRevision` in flake.nix to the full form of the ESP-IDF
+revision in their versions.txt and update the source hash next to it. The
+build stops if the revision or the list of affected files no longer fits.
+
+The limit of 8 may be too low for headphones that list more endpoints; such
+headphones can fail to connect. It may be raised later: each endpoint costs
+about 460 bytes of heap and no IRAM.
 
 
 Remote control
@@ -111,16 +147,20 @@ Layout
     platformio.ini     build environments: device, wrover, wrover_display,
                        wrover_sd, simulator, remote, test and test_ui
     unflags.py         applies build_unflags to the framework's flags
+    bt_endpoints.py    rebuilds part of the Bluetooth library for env:wrover
     flake.nix          development shell
     .envrc             loads the development shell through direnv
     src/core/          keys, protocol, library reader, queue, player, menus
-                       and the App controller that turns keys into a View
-    src/platform/      card, storage, audio, clock and Bluetooth interfaces
-                       with their fakes and folder-backed versions, and the
-                       block cache for card reads
+                       and the App controller that turns keys into a View;
+                       MP3 streaming and the headphone connection logic
+    src/platform/      card, storage, audio, clock, Bluetooth, music file,
+                       decoder and radio interfaces with their fakes and
+                       folder-backed versions, and the block cache for card
+                       reads
     src/ui/            draws a View with LVGL; fonts and the cover cache
     src/device/        ESP32-C3 key sender
-    src/wrover/        WROVER firmware: display, buttons, SD card
+    src/wrover/        WROVER firmware: display, buttons, SD card, MP3
+                       decoder and Bluetooth audio
     src/wrover_display/ WROVER display test
     src/wrover_sd/     WROVER SD card check
     src/simulator/     desktop program and serial port
@@ -130,6 +170,7 @@ Layout
     fixtures/arabic-card/ the same card with two Arabic albums
     scenarios/         key scripts that reach each screen of the design
     docs/card-format.md the PLAYER/ folder the player reads
+    docs/hardware-tests.md what has been observed on real hardware
     scripts/fonts.sh   converts IBM Plex Sans into the LVGL fonts
 
 

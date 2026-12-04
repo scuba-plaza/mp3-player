@@ -19,11 +19,11 @@
 #include "core/player.hpp"
 #include "core/protocol.hpp"
 #include "core/terminal_keys.hpp"
-#include "platform/fake_audio.hpp"
-#include "platform/fake_bluetooth.hpp"
 #include "ui/covers.hpp"
 #include "ui/render.hpp"
 #include "wrover/display.hpp"
+#include "wrover/media.hpp"
+#include "wrover/memory.hpp"
 #include "wrover/millis_clock.hpp"
 #include "wrover/pins.hpp"
 #include "wrover/sd_card.hpp"
@@ -37,7 +37,7 @@ constexpr std::uint32_t redraw_ms = 250;
 constexpr std::uint32_t power_off_delay_ms = 1000;
 constexpr std::uint32_t loop_delay_ms = 5;
 constexpr std::uint8_t placeholder_battery = 100;
-constexpr std::size_t buffer_lines = 40;
+constexpr std::size_t buffer_lines = 16;
 constexpr std::size_t buffer_bytes = wrover::Display::panel_width * buffer_lines * sizeof(std::uint16_t);
 
 void flush(lv_display_t* display, const lv_area_t* area, std::uint8_t* pixels)
@@ -84,6 +84,7 @@ public:
         app_.set_battery(placeholder_battery);
         app_.load();
         Serial.printf("sd card %s\n", card_.mounted() ? "mounted" : "not mounted");
+        media_.begin(player_);
     }
 
     void step()
@@ -106,6 +107,7 @@ public:
             app_.handle(event);
             dirty_ = true;
         }
+        media_.poll();
         app_.tick();
         if (app_.powered_off()) {
             if (off_at_ == 0) {
@@ -139,6 +141,7 @@ private:
 
     void sleep()
     {
+        media_.end();
         display_.waitDMA();
         display_.endWrite();
         display_.sleep();
@@ -154,12 +157,9 @@ private:
     wrover::SdStorage storage_;
     wrover::Display display_;
     std::optional<core::Library> library_;
-    platform::FakeAudio audio_{clock_, [this](core::TrackId track) {
-        return library_ ? library_->track(static_cast<std::uint16_t>(track)).length_ms : 0U;
-    }};
-    core::Player player_{audio_, clock_};
-    platform::FakeBluetooth bluetooth_{clock_, {"Aria Buds 2", "Car speaker", "Kitchen speaker"}, "Aria Buds 2", {"Aria Buds 2", "Car speaker", "Desk headset"}, {"Desk headset"}};
-    core::App app_{player_, clock_, storage_, bluetooth_, [this]() {
+    wrover::Media media_{clock_, SD, library_};
+    core::Player player_{media_.audio(), clock_};
+    core::App app_{player_, clock_, storage_, media_.bluetooth(), [this]() {
         card_.mount();
         std::expected<core::Library, core::LibraryError> opened = core::Library::open(card_);
         library_.reset();
@@ -186,6 +186,7 @@ void setup()
 {
     Serial.begin(115200);
     Serial.printf("psram %u bytes, heap %u bytes\n", static_cast<unsigned>(ESP.getPsramSize()), static_cast<unsigned>(ESP.getFreeHeap()));
+    heap_caps_malloc_extmem_enable(wrover::memory::internal_below);
     firmware.emplace();
 }
 

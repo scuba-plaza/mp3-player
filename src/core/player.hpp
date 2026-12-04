@@ -162,6 +162,18 @@ public:
         set_volume(static_cast<std::uint8_t>(std::clamp(volume_ + steps * volume_step, 0, 100)));
     }
 
+    void volume_from_headphones(std::uint8_t percent)
+    {
+        const std::uint8_t before = volume_;
+        set_volume(percent);
+        headphone_volume_change_ = headphone_volume_change_ || volume_ != before;
+    }
+
+    [[nodiscard]] bool take_headphone_volume_change()
+    {
+        return std::exchange(headphone_volume_change_, false);
+    }
+
     [[nodiscard]] std::uint8_t volume() const
     {
         return volume_;
@@ -239,6 +251,7 @@ private:
     Sleep sleep_ = Sleep::Off;
     std::uint32_t sleep_from_ms_ = 0;
     std::uint8_t volume_ = 60;
+    bool headphone_volume_change_ = false;
 };
 
 }

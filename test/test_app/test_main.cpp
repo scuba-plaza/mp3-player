@@ -457,6 +457,20 @@ void up_and_down_on_now_playing_show_the_volume_bar_for_a_moment()
     TEST_ASSERT_FALSE(rig.view().volume.has_value());
 }
 
+void a_volume_change_from_the_headphones_shows_the_volume_bar_for_a_moment()
+{
+    Rig rig;
+    play_first_song(rig);
+    rig.player.volume_from_headphones(40);
+    rig.pass(0);
+    TEST_ASSERT_TRUE(rig.view().volume == 40);
+    rig.pass(1600);
+    TEST_ASSERT_FALSE(rig.view().volume.has_value());
+    rig.player.volume_from_headphones(40);
+    rig.pass(0);
+    TEST_ASSERT_FALSE(rig.view().volume.has_value());
+}
+
 void losing_the_headphones_pauses_with_a_toast_and_play_is_refused_until_they_return()
 {
     Rig rig;
@@ -1235,6 +1249,7 @@ int main()
     RUN_TEST(holding_right_seeks_forward_then_faster_and_release_plays_from_there);
     RUN_TEST(now_playing_shows_the_mode_only_when_repeat_is_not_off);
     RUN_TEST(up_and_down_on_now_playing_show_the_volume_bar_for_a_moment);
+    RUN_TEST(a_volume_change_from_the_headphones_shows_the_volume_bar_for_a_moment);
     RUN_TEST(losing_the_headphones_pauses_with_a_toast_and_play_is_refused_until_they_return);
     RUN_TEST(low_battery_warns_once_at_10_and_once_at_5);
     RUN_TEST(the_sleep_timer_ending_pauses_with_a_toast_then_powers_off);

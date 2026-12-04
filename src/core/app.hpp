@@ -176,6 +176,9 @@ public:
             show("Sleep timer ended");
             power_off_at_ = clock_.now_ms() + overlay_ms;
         }
+        if (player_.take_headphone_volume_change()) {
+            volume_until_ = clock_.now_ms() + overlay_ms;
+        }
         clamp_queue();
         if (library_) {
             sync_bluetooth();
