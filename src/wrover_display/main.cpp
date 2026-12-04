@@ -1,5 +1,9 @@
 #include <Arduino.h>
 
+#include <array>
+#include <cstdint>
+
+#include "wrover/backlight.hpp"
 #include "wrover/display.hpp"
 
 namespace {
@@ -40,5 +44,11 @@ void setup()
 
 void loop()
 {
-    delay(1000);
+    constexpr std::array<std::uint8_t, 6> steps{100, 80, 60, 40, 20, 0};
+    for (const std::uint8_t percent : steps) {
+        display.setBrightness(wrover::backlight_level(percent));
+        display.drawString("  " + String(percent) + "%  ", wrover::Display::panel_width / 2, wrover::Display::panel_height / 2 + 60);
+        Serial.printf("backlight %u%%\n", static_cast<unsigned>(percent));
+        delay(2000);
+    }
 }

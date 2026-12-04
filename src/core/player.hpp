@@ -34,12 +34,6 @@ enum class Notice : std::uint8_t {
     SleepEnded,
 };
 
-struct Session {
-    QueueState queue;
-    std::uint32_t position_ms = 0;
-    std::uint8_t volume = 0;
-};
-
 class Player {
 public:
     static constexpr std::uint32_t restart_after_ms = 3000;
@@ -187,22 +181,6 @@ public:
     [[nodiscard]] const Queue& queue() const
     {
         return queue_;
-    }
-
-    [[nodiscard]] Session save() const
-    {
-        return {queue_.state(), audio_.position_ms(), volume_};
-    }
-
-    void restore(Session session)
-    {
-        queue_.restore(std::move(session.queue));
-        set_volume(session.volume);
-        if (!queue_.current()) {
-            return;
-        }
-        audio_.load(*queue_.current(), session.position_ms);
-        state_ = PlayState::Paused;
     }
 
     [[nodiscard]] std::uint32_t position_ms() const

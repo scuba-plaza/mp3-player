@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/session.hpp"
+#include "core/bytes.hpp"
 #include "platform/bluetooth.hpp"
 #include "platform/clock.hpp"
 #include "platform/radio.hpp"

@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <driver/rtc_io.h>
 #include <esp_heap_caps.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
@@ -22,14 +23,15 @@
 #include "core/terminal_keys.hpp"
 #include "ui/covers.hpp"
 #include "ui/render.hpp"
+#include "wrover/backlight.hpp"
 #include "wrover/display.hpp"
 #include "wrover/media.hpp"
 #include "wrover/memory.hpp"
 #include "wrover/millis_clock.hpp"
+#include "wrover/nvs_storage.hpp"
 #include "wrover/pins.hpp"
 #include "wrover/restart_reason.hpp"
 #include "wrover/sd_card.hpp"
-#include "wrover/sd_storage.hpp"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
@@ -41,6 +43,21 @@ constexpr std::uint32_t loop_delay_ms = 5;
 constexpr std::uint8_t placeholder_battery = 100;
 constexpr std::size_t buffer_lines = 16;
 constexpr std::size_t buffer_bytes = wrover::Display::panel_width * buffer_lines * sizeof(std::uint16_t);
+constexpr auto backlight_pin = static_cast<gpio_num_t>(wrover::pins::display_bl);
+
+void release_backlight()
+{
+    rtc_gpio_hold_dis(backlight_pin);
+    rtc_gpio_deinit(backlight_pin);
+}
+
+void hold_backlight_off()
+{
+    rtc_gpio_init(backlight_pin);
+    rtc_gpio_set_direction(backlight_pin, RTC_GPIO_MODE_OUTPUT_ONLY);
+    rtc_gpio_set_level(backlight_pin, 0);
+    rtc_gpio_hold_en(backlight_pin);
+}
 
 void flush(lv_display_t* display, const lv_area_t* area, std::uint8_t* pixels)
 {
@@ -63,7 +80,9 @@ class Firmware {
 public:
     Firmware()
     {
+        release_backlight();
         display_.init();
+        display_.setBrightness(0);
         display_.setRotation(wrover::Display::rotation);
         display_.fillScreen(TFT_BLACK);
         display_.startWrite();
@@ -125,6 +144,10 @@ public:
             dirty_ = false;
         }
         lv_timer_handler();
+        if (const std::uint8_t level = wrover::backlight_level(app_.brightness()); level != backlight_) {
+            display_.setBrightness(level);
+            backlight_ = level;
+        }
         delay(loop_delay_ms);
     }
 
@@ -150,13 +173,14 @@ private:
         while (digitalRead(power_pin) == LOW) {
             delay(10);
         }
+        hold_backlight_off();
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(power_pin), 0);
         esp_deep_sleep_start();
     }
 
     wrover::MillisClock clock_;
     wrover::SdCard card_;
-    wrover::SdStorage storage_;
+    wrover::NvsStorage storage_;
     wrover::Display display_;
     std::optional<core::Library> library_;
     wrover::Media media_{clock_, SD, library_};
@@ -177,6 +201,7 @@ private:
     core::TerminalKeys terminal_;
     std::uint32_t off_at_ = 0;
     std::uint32_t drawn_at_ = 0;
+    std::uint8_t backlight_ = 0;
     bool dirty_ = true;
 };
 

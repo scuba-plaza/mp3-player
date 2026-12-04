@@ -12,6 +12,7 @@ constexpr std::int8_t display_mosi = 23;
 constexpr std::int8_t display_cs = 5;
 constexpr std::int8_t display_dc = 21;
 constexpr std::int8_t display_rst = 22;
+constexpr std::int8_t display_bl = 4;
 
 constexpr std::int8_t sd_sclk = 14;
 constexpr std::int8_t sd_mosi = 13;
@@ -29,7 +30,7 @@ constexpr std::array buttons{
     Button{25, core::Key::Left},
     Button{26, core::Key::Right},
     Button{27, core::Key::Center},
-    Button{4, core::Key::Back},
+    Button{2, core::Key::Back},
     Button{0, core::Key::Power},
 };
 

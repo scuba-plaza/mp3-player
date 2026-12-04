@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -17,6 +18,7 @@ public:
     bool write(std::string_view name, std::span<const std::uint8_t> data) override
     {
         files_[std::string{name}] = {data.begin(), data.end()};
+        ++writes_;
         return true;
     }
 
@@ -29,8 +31,14 @@ public:
         return found->second;
     }
 
+    [[nodiscard]] std::size_t writes() const
+    {
+        return writes_;
+    }
+
 private:
     std::map<std::string, std::vector<std::uint8_t>> files_;
+    std::size_t writes_ = 0;
 };
 
 }

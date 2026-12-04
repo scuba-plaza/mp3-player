@@ -24,13 +24,6 @@ struct QueueEntry {
     bool by_hand;
 };
 
-struct QueueState {
-    std::optional<QueueEntry> current;
-    std::vector<QueueEntry> upcoming;
-    std::vector<TrackId> list;
-    Repeat repeat = Repeat::Off;
-};
-
 using Random = std::function<std::size_t(std::size_t)>;
 
 class Queue {
@@ -150,20 +143,6 @@ public:
     {
         upcoming_.clear();
         list_.clear();
-    }
-
-    [[nodiscard]] QueueState state() const
-    {
-        return {current_, upcoming_, list_, repeat_};
-    }
-
-    void restore(QueueState state)
-    {
-        current_ = state.current;
-        upcoming_ = std::move(state.upcoming);
-        list_ = std::move(state.list);
-        repeat_ = state.repeat;
-        history_.clear();
     }
 
     [[nodiscard]] std::optional<TrackId> current() const

@@ -52,12 +52,20 @@ public:
             config.bus_shared = false;
             panel_.config(config);
         }
+        {
+            auto config = light_.config();
+            config.pin_bl = pins::display_bl;
+            config.freq = 20'000;
+            light_.config(config);
+            panel_.setLight(&light_);
+        }
         setPanel(&panel_);
     }
 
 private:
     lgfx::Panel_ST7789 panel_;
     lgfx::Bus_SPI bus_;
+    lgfx::Light_PWM light_;
 };
 
 }

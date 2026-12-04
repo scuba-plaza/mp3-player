@@ -332,8 +332,7 @@ No hardware observation by the owner exists for any of the following.
 - Real playback controlled from the player: pause and resume, next and
   previous, seeking, queue, shuffle and repeat, end-of-track advance, sleep
   timer, ReplayGain.
-- Power off and wake, and restoring the session, on any firmware with
-  Bluetooth.
+- Power off and wake on any firmware with Bluetooth.
 - Forget device followed by pairing on the final reconnect behaviour.
 - Cancelling a connection with Back before it gives up.
 - Any other headphones or speaker, a second paired device, or devices listing

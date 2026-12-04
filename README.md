@@ -21,7 +21,7 @@ microSD module. Pin names are the ones printed on the board.
     display RES    IO22
     display DC     IO21
     display CS     IO5
-    display BLK    3V3
+    display BLK    IO4
 
 The microSD module sits on its own SPI bus. A bare breakout takes 3V3 on
 VCC; a module with its own voltage regulator takes 5V.
@@ -42,13 +42,17 @@ Buttons connect a GPIO to GND and use the internal pull-ups:
     IO25   left
     IO26   right
     IO27   center
-    IO4    back
+    IO2    back
     IO0    power, the BOOT button on the board
 
 IO16 and IO17 belong to the board's PSRAM.
 
+BLK is the backlight. The player dims it to the Brightness setting and
+switches it off whenever the screen is off or the player is powered off.
+
 Check the display wiring first with the display test, which draws a white
-frame, four coloured corner squares and the words TOP and BOTTOM:
+frame, four coloured corner squares and the words TOP and BOTTOM, then steps
+the backlight from full to off, two seconds each:
 
     pio run -e wrover_display -t upload
 
@@ -65,9 +69,13 @@ Then build and flash the player:
     pio run -e wrover -t upload
     pio device monitor
 
-The player keeps its session and settings in a STATE folder on the card.
-Without a card it shows "No memory card"; insert one and press center to
-try again. The battery level is still fake.
+Without a card the player shows "No memory card"; insert one and press
+center to try again. The battery level is still fake.
+
+The player never writes to the card. It keeps its settings, with the volume
+and the repeat mode, shuffle included, in the board's flash. It saves them
+when they have not changed for five seconds, and when it is powered off, and
+only if they differ from what is saved. It starts with nothing playing.
 
 At startup it prints why the board last restarted, for example
 `restart reason: crash (4)`.
@@ -264,7 +272,7 @@ scenarios/screens.txt, on a fake clock and without a window:
 
     .pio/build/simulator/program --scenarios scenarios/screens.txt out
 
-The simulator keeps the session and settings in .pio/simulator-state.
+The simulator keeps its settings in .pio/simulator-state.
 Regenerate the fixture cards from music-manager with
 `go run ./cmd/pocket-fixture fixtures/card` and
 `go run ./cmd/pocket-fixture -arabic fixtures/arabic-card`, then run

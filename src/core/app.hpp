@@ -20,7 +20,6 @@
 #include "core/navigation.hpp"
 #include "core/player.hpp"
 #include "core/router.hpp"
-#include "core/session.hpp"
 #include "core/view.hpp"
 #include "platform/bluetooth.hpp"
 #include "platform/clock.hpp"
@@ -100,7 +99,6 @@ struct SettingsScreen {
 struct ChoiceScreen {
     bool brightness;
     std::size_t focus;
-    std::size_t kept;
 };
 
 struct InfoScreen {
@@ -124,7 +122,6 @@ class App {
 public:
     static constexpr std::uint32_t overlay_ms = 1500;
     static constexpr std::size_t main_rows = 6;
-    static constexpr const char* session_file = "SESSION";
     static constexpr std::uint16_t fast_after_repeats = 16;
     static constexpr std::uint16_t fast_step = 3;
     static constexpr std::size_t letter_columns = 7;
@@ -162,12 +159,6 @@ public:
         nav_.home();
         std::get<MainMenuScreen>(nav_.top()).focus = 0;
         load_settings();
-        if (const auto saved = storage_.read(session_file)) {
-            if (const std::optional<SavedSession> session = decode(*saved); session && belongs(*session)) {
-                player_.restore(session->session);
-                source_ = session->source;
-            }
-        }
     }
 
     void tick()
@@ -183,6 +174,7 @@ public:
         if (library_) {
             sync_bluetooth();
             check_connecting();
+            save_settled_settings();
         }
         if (power_off_at_ && clock_.now_ms() >= *power_off_at_) {
             power_off_at_.reset();
@@ -210,6 +202,9 @@ public:
 
     [[nodiscard]] std::uint8_t brightness() const
     {
+        if (off_ && !message_) {
+            return 0;
+        }
         return brightness_levels[brightness_];
     }
 
@@ -239,9 +234,6 @@ public:
         if (message_) {
             view.layout = Layout::Message;
             view.empty = message_empty(*message_);
-            if (message_ == Message::PoweringOff) {
-                view.empty->body = saved_note_;
-            }
             return view;
         }
         view.tint = tint_of(std::nullopt);
@@ -332,7 +324,6 @@ private:
             return;
         case Command::MainMenu:
             menu_.reset();
-            restore_brightness();
             if (std::holds_alternative<ConnectScreen>(nav_.top())) {
                 bluetooth_.cancel();
             }
@@ -342,7 +333,6 @@ private:
             nav_.home();
             return;
         case Command::Back:
-            restore_brightness();
             if (std::holds_alternative<ConnectScreen>(nav_.top())) {
                 bluetooth_.cancel();
             }
@@ -369,29 +359,13 @@ private:
         std::visit([&](auto& screen) { act(screen, command); }, nav_.top());
     }
 
-    [[nodiscard]] bool belongs(const SavedSession& saved) const
-    {
-        const std::uint32_t tracks = library_->counts().tracks;
-        const QueueState& queue = saved.session.queue;
-        const auto known = [tracks](TrackId track) { return track < tracks; };
-        if (queue.current && (!known(queue.current->track) || track_title(queue.current->track) != saved.title)) {
-            return false;
-        }
-        return std::ranges::all_of(queue.upcoming, [&](const QueueEntry& entry) { return known(entry.track); }) && std::ranges::all_of(queue.list, known);
-    }
-
     void power_off()
     {
         if (player_.state() == PlayState::Playing) {
             player_.toggle();
         }
         if (library_) {
-            const std::optional<TrackId> current = player_.queue().current();
-            storage_.write(session_file, encode(SavedSession{player_.save(), current ? track_title(*current) : std::string{}, source_}));
-        }
-        saved_note_.clear();
-        if (const std::optional<TrackId> current = player_.queue().current(); current && library_) {
-            saved_note_ = "Your place in " + track_title(*current) + " is saved.";
+            save_settings();
         }
         message_ = Message::PoweringOff;
         off_ = false;
@@ -962,21 +936,20 @@ private:
     static constexpr std::size_t default_screen_off = 1;
     static constexpr std::uint32_t connect_timeout_ms = 15'000;
     static constexpr const char* settings_file = "SETTINGS";
-
-    void restore_brightness()
-    {
-        if (const ChoiceScreen* choice = std::get_if<ChoiceScreen>(&nav_.top()); choice && choice->brightness) {
-            brightness_ = choice->kept;
-        }
-    }
+    static constexpr std::uint32_t settle_ms = 5000;
+    using Settings = std::array<std::uint8_t, 8>;
 
     void load_settings()
     {
-        const auto saved = storage_.read(settings_file);
-        if (!saved || saved->size() != 7) {
-            return;
+        if (const auto stored = storage_.read(settings_file); stored && stored->size() == Settings{}.size()) {
+            apply_settings(*stored);
         }
-        const std::vector<std::uint8_t>& data = *saved;
+        saved_ = current_settings();
+        seen_ = saved_;
+    }
+
+    void apply_settings(const std::vector<std::uint8_t>& data)
+    {
         brightness_ = std::min<std::size_t>(data[0], brightness_levels.size() - 1);
         screen_off_ = std::min<std::size_t>(data[1], screen_off_times.size() - 1);
         for (std::size_t i = 0; i < 4; ++i) {
@@ -986,16 +959,40 @@ private:
                 sorts_.set(kind, sort);
             }
         }
+        player_.set_volume(data[6]);
+        player_.queue().set_repeat(static_cast<Repeat>(std::min<std::uint8_t>(data[7], static_cast<std::uint8_t>(Repeat::Shuffle))));
+    }
+
+    [[nodiscard]] Settings current_settings() const
+    {
+        Settings data{static_cast<std::uint8_t>(brightness_), static_cast<std::uint8_t>(screen_off_)};
+        for (std::size_t i = 0; i < 4; ++i) {
+            data[2 + i] = static_cast<std::uint8_t>(sorts_.get(static_cast<Kind>(i)));
+        }
+        data[6] = player_.volume();
+        data[7] = static_cast<std::uint8_t>(player_.queue().repeat());
+        return data;
     }
 
     void save_settings()
     {
-        std::vector<std::uint8_t> data{static_cast<std::uint8_t>(brightness_), static_cast<std::uint8_t>(screen_off_)};
-        for (std::size_t i = 0; i < 4; ++i) {
-            data.push_back(static_cast<std::uint8_t>(sorts_.get(static_cast<Kind>(i))));
+        const Settings data = current_settings();
+        if (data != saved_) {
+            storage_.write(settings_file, data);
+            saved_ = data;
         }
-        data.push_back(0);
-        storage_.write(settings_file, data);
+    }
+
+    void save_settled_settings()
+    {
+        const Settings data = current_settings();
+        if (data != seen_) {
+            seen_ = data;
+            seen_at_ms_ = clock_.now_ms();
+        }
+        else if (clock_.now_ms() - seen_at_ms_ >= settle_ms) {
+            save_settings();
+        }
     }
 
     void sync_bluetooth()
@@ -1058,10 +1055,10 @@ private:
                 nav_.push(BluetoothScreen{});
             }
             else if (screen.focus == 1) {
-                nav_.push(ChoiceScreen{true, brightness_, brightness_});
+                nav_.push(ChoiceScreen{true, brightness_});
             }
             else if (screen.focus == 2) {
-                nav_.push(ChoiceScreen{false, screen_off_, screen_off_});
+                nav_.push(ChoiceScreen{false, screen_off_});
             }
             else {
                 nav_.push(InfoScreen{screen.focus == 4});
@@ -1094,9 +1091,6 @@ private:
             return;
         default:
             break;
-        }
-        if (screen.brightness) {
-            brightness_ = screen.focus;
         }
     }
 
@@ -1255,7 +1249,7 @@ private:
             ViewRow row;
             row.look = RowLook::Choice;
             row.title = screen.brightness ? std::format("{}%", brightness_levels[i]) : std::string{screen_off_names[i]};
-            row.selected = i == screen.kept;
+            row.selected = i == (screen.brightness ? brightness_ : screen_off_);
             view.rows.push_back(std::move(row));
         }
         view.focus = screen.focus;
@@ -1641,8 +1635,10 @@ private:
     std::uint32_t last_key_ms_ = 0;
     bool off_ = false;
     bool powered_off_ = false;
-    std::string saved_note_;
     std::string source_;
+    Settings saved_{};
+    Settings seen_{};
+    std::uint32_t seen_at_ms_ = 0;
     std::optional<Menu> menu_;
     std::optional<std::uint32_t> power_off_at_;
     std::size_t brightness_ = default_brightness;
