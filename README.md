@@ -164,10 +164,14 @@ keeps it until the next crash. At startup the debug build prints it:
     [crash] dumped by firmware d84bdd173, this is 711f5122b
 
 To turn those addresses into function names, give them to addr2line with the
-ELF of the firmware that dumped:
+ELF of the firmware that dumped, the one whose sha256sum starts with the
+"dumped by" value. Any other build gives wrong names. A crash of the release
+build is read with .pio/build/wrover/firmware.elf, as long as env:wrover has
+not been built again since it was uploaded; for "dumped by this firmware" use
+.pio/build/wrover_debug/firmware.elf.
 
     ~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line \
-        -pfiaC -e .pio/build/wrover_debug/firmware.elf 0x401cc79a
+        -pfiaC -e .pio/build/wrover/firmware.elf 0x401cc79a
 
 All debug code is in src/wrover_debug/ and is hooked in from outside by the
 linker, so env:wrover, the release build, holds none of it. A release build

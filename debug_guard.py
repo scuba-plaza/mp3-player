@@ -29,14 +29,15 @@ def check(target, source, env):
         print("debug_guard.py: the list of files this build read is missing, so it cannot be checked")
         return 1
     debug = sorted(str(path.relative_to(project)) for path in read if path.is_relative_to(debug_sources))
-    expected = env.GetProjectOption("custom_debug_code")
-    if expected == "forbidden" and debug:
+    name = env["PIOENV"]
+    debug_build = name == "wrover_debug"
+    if debug and not debug_build:
         print("debug_guard.py: this release build read debug files:", *debug, sep="\n  ")
         return 1
-    if expected == "required" and not debug:
+    if debug_build and not debug:
         print("debug_guard.py: this debug build read no debug file, so the release check cannot be trusted")
         return 1
-    print(f"debug_guard.py: {len(read)} files read, {len(debug)} of them debug files, as {expected}")
+    print(f"debug_guard.py: {name} read {len(read)} files, {len(debug)} of them debug files")
     return 0
 
 

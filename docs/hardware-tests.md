@@ -312,11 +312,12 @@ window used for that run discarded what the board prints. Neither later run
 showed a restart or error in its output (log). The brief disconnect of section
 13 may be the same fault; this is not established.
 
-Log: a dump read later from the board's flash holds an integer divide by zero
-in the Bluetooth audio encoder (`SBC_Encoder_Init`) on the Bluetooth task,
-while the audio stream was being opened; the divisor register was zero. The
-dump names a firmware (`d84bdd173`) whose image was not kept, so that it comes
-from this restart is not established.
+Log: a dump read later from the board's flash records an integer divide by zero
+on the Bluetooth task, written by a firmware (`d84bdd173`) whose image was not
+kept. Inferred by decoding it with the saved image of commit 0ad6ae1: the fault
+is in the Bluetooth audio encoder (`SBC_Encoder_Init`) while the audio stream
+was being opened, with a zero divisor register. That the dump comes from this
+restart is not established.
 
 
 Not attested
