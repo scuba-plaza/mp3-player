@@ -141,6 +141,13 @@ Every 5 seconds it prints the free internal memory:
 
     [mem] internal free 58760, largest block 31732, lowest 52104
 
+Key input is printed as it arrives, before the player turns it into short,
+long or repeated presses: the edges read from USB serial, and the raw levels
+of the button pins, bounce included.
+
+    [key] serial +CENTER
+    [key] pin 27 low
+
 The board writes a dump to flash whenever it crashes, in either build, and
 keeps it until the next crash. At startup the debug build prints it:
 

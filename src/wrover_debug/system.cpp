@@ -90,6 +90,7 @@ extern "C" void __real__Z4loopv();
 extern "C" void __wrap__Z4loopv()
 {
     __real__Z4loopv();
+    wrover_debug::print_pending_keys(millis());
     if (wrover_debug::memory_due.due(millis())) {
         wrover_debug::print_memory();
     }

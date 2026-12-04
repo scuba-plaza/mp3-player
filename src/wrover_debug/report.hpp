@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +11,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "core/protocol.hpp"
+#include "core/terminal_keys.hpp"
 
 namespace wrover_debug {
 
@@ -87,6 +91,44 @@ struct Crash {
         firmware,
     };
 }
+
+class PinLog {
+public:
+    [[nodiscard]] std::optional<std::string> read(std::uint8_t pin, bool high)
+    {
+        const bool low = !high;
+        if (pin >= low_.size() || low_[pin] == low) {
+            return std::nullopt;
+        }
+        low_.set(pin, low);
+        return formatted("[key] pin %u %s", static_cast<unsigned>(pin), high ? "high" : "low");
+    }
+
+private:
+    std::bitset<40> low_;
+};
+
+class KeyLog {
+public:
+    void byte(std::uint8_t value, std::uint32_t now_ms)
+    {
+        keys_.feed(value, now_ms);
+    }
+
+    [[nodiscard]] std::vector<std::string> take(std::uint32_t now_ms)
+    {
+        std::vector<std::string> lines;
+        for (const core::TimedEdge& due : keys_.take(now_ms)) {
+            const std::string line = core::to_line(due.edge);
+            const std::string_view edge = core::trim_line_end(line);
+            lines.push_back(formatted("[key] serial %.*s", static_cast<int>(edge.size()), edge.data()));
+        }
+        return lines;
+    }
+
+private:
+    core::TerminalKeys keys_;
+};
 
 class Every {
 public:

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "wrover_debug/report.hpp"
@@ -59,6 +60,28 @@ void a_crash_of_this_firmware_with_an_unnamed_cause_and_a_broken_trace()
     TEST_ASSERT_EQUAL_STRING("[crash] dumped by this firmware", lines[2].c_str());
 }
 
+void a_pin_is_reported_only_when_its_level_changes()
+{
+    wrover_debug::PinLog log;
+    TEST_ASSERT_FALSE(log.read(32, true).has_value());
+    TEST_ASSERT_EQUAL_STRING("[key] pin 32 low", log.read(32, false).value_or("").c_str());
+    TEST_ASSERT_FALSE(log.read(32, false).has_value());
+    TEST_ASSERT_EQUAL_STRING("[key] pin 32 high", log.read(32, true).value_or("").c_str());
+    TEST_ASSERT_EQUAL_STRING("[key] pin 27 low", log.read(27, false).value_or("").c_str());
+}
+
+void serial_input_is_reported_as_the_edges_the_player_reads()
+{
+    wrover_debug::KeyLog log;
+    for (const char c : std::string_view{"\x01+DOWN\n"}) {
+        log.byte(static_cast<std::uint8_t>(c), 10);
+    }
+    TEST_ASSERT_EQUAL_STRING("[key] serial +DOWN", log.take(10).at(0).c_str());
+    log.byte('\r', 20);
+    TEST_ASSERT_EQUAL_STRING("[key] serial +CENTER", log.take(20).at(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("[key] serial -CENTER", log.take(100).at(0).c_str());
+}
+
 }
 
 int main()
@@ -69,5 +92,7 @@ int main()
     RUN_TEST(memory_is_one_line_with_free_largest_and_lowest);
     RUN_TEST(a_stored_crash_names_task_cause_place_trace_and_firmware);
     RUN_TEST(a_crash_of_this_firmware_with_an_unnamed_cause_and_a_broken_trace);
+    RUN_TEST(a_pin_is_reported_only_when_its_level_changes);
+    RUN_TEST(serial_input_is_reported_as_the_edges_the_player_reads);
     return UNITY_END();
 }
