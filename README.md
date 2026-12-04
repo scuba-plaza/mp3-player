@@ -69,6 +69,9 @@ The player keeps its session and settings in a STATE folder on the card.
 Without a card it shows "No memory card"; insert one and press center to
 try again. The battery level is still fake.
 
+At startup it prints why the board last restarted, for example
+`restart reason: crash (4)`.
+
 
 Music and headphones
 --------------------
@@ -137,6 +140,19 @@ env:wrover_debug is the WROVER player with extra lines on USB serial:
 Every 5 seconds it prints the free internal memory:
 
     [mem] internal free 58760, largest block 31732, lowest 52104
+
+The board writes a dump to flash whenever it crashes, in either build, and
+keeps it until the next crash. At startup the debug build prints it:
+
+    [crash] stored dump: task BTC_TASK, integer divide by zero at 0x401cc79a, address 0x00000000
+    [crash] backtrace 0x401cc79a 0x401b1f7a 0x401b1419
+    [crash] dumped by firmware d84bdd173, this is 711f5122b
+
+To turn those addresses into function names, give them to addr2line with the
+ELF of the firmware that dumped:
+
+    ~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line \
+        -pfiaC -e .pio/build/wrover_debug/firmware.elf 0x401cc79a
 
 All debug code is in src/wrover_debug/ and is hooked in from outside by the
 linker, so env:wrover, the release build, holds none of it. A release build

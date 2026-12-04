@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <lvgl.h>
 
 #include <array>
@@ -26,6 +27,7 @@
 #include "wrover/memory.hpp"
 #include "wrover/millis_clock.hpp"
 #include "wrover/pins.hpp"
+#include "wrover/restart_reason.hpp"
 #include "wrover/sd_card.hpp"
 #include "wrover/sd_storage.hpp"
 
@@ -186,6 +188,8 @@ void setup()
 {
     Serial.begin(115200);
     Serial.printf("psram %u bytes, heap %u bytes\n", static_cast<unsigned>(ESP.getPsramSize()), static_cast<unsigned>(ESP.getFreeHeap()));
+    const esp_reset_reason_t reason = esp_reset_reason();
+    Serial.printf("restart reason: %s (%d)\n", wrover::restart_reason_name(reason), static_cast<int>(reason));
     heap_caps_malloc_extmem_enable(wrover::memory::internal_below);
     firmware.emplace();
 }

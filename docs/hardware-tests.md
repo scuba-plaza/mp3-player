@@ -38,12 +38,13 @@ Setup
 The current firmware
 --------------------
 
-It differs from the firmware of section 12 in two ways: after a lost link the
-player stops calling within 20 seconds, and there is no serial logging. Host
-tests cover the 20 second limit; the owner has not tested it on hardware.
-A boot check showed the card mounted, Bluetooth ready, 58768 bytes of internal
-heap free and no reset loop (log). What the owner has seen on it is in
-sections 13 and 14.
+It differs from the firmware of section 12 in three ways: after a lost link the
+player stops calling within 20 seconds, there is no serial logging, and it
+prints the restart reason at startup. Host tests cover the 20 second limit; the
+owner has not tested it, or seen the restart line, on hardware.
+A boot check of commit 0ad6ae1, which lacks that line, showed the card mounted,
+Bluetooth ready, 58768 bytes of internal heap free and no reset loop (log).
+What the owner has seen on commit 0ad6ae1 is in sections 13 and 14.
 
 
 1. Display wiring
@@ -280,7 +281,7 @@ Attested, "works" unless stated:
 13. Open bug: brief disconnect while browsing
 ---------------------------------------------
 
-Firmware: current.
+Firmware: commit 0ad6ae1.
 
 Attested: while the owner was browsing the library with the headphones
 connected, they disconnected briefly and then reconnected. Seen once. The
@@ -294,7 +295,7 @@ started the reconnection, was not reported.
 14. Open bug: restart when playing a song
 -----------------------------------------
 
-Firmware: current source, first upload of it.
+Firmware: commit 0ad6ae1, first upload of it.
 
 Attested: with the headphones connected, pressing Center on a track turned the
 screen off and the headphones played their disconnect sound; about half a
@@ -306,10 +307,16 @@ Then a new build of the same source was uploaded, and it did not happen again:
 many songs played from All Songs, Artists, Albums, Genres and Playlists with
 the serial monitor, and several more with the remote window.
 
-The cause is unknown. No crash report was captured: the remote window used for
-that run discarded what the board prints. Neither later run showed a restart or error in its
-output (log). The brief disconnect of section 13 may be the same fault; this
-is not established.
+The cause is unknown. No crash report was captured at the time: the remote
+window used for that run discarded what the board prints. Neither later run
+showed a restart or error in its output (log). The brief disconnect of section
+13 may be the same fault; this is not established.
+
+Log: a dump read later from the board's flash holds an integer divide by zero
+in the Bluetooth audio encoder (`SBC_Encoder_Init`) on the Bluetooth task,
+while the audio stream was being opened; the divisor register was zero. The
+dump names a firmware (`d84bdd173`) whose image was not kept, so that it comes
+from this restart is not established.
 
 
 Not attested
@@ -317,7 +324,8 @@ Not attested
 
 No hardware observation by the owner exists for any of the following.
 
-- The current firmware, beyond the section about it and sections 13 and 14.
+- The current firmware, including its restart reason line.
+- The debug build (`wrover_debug`).
 - Audio quality: pitch and speed, including tracks resampled from other sample
   rates; dropouts; playback over long periods or while scrolling.
 - Real playback controlled from the player: pause and resume, next and
