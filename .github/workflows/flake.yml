@@ -6,14 +6,22 @@ on:
     paths:
       - flake.nix
       - flake.lock
+      - platformio.ini
+      - unflags.py
+      - src/**
       - scripts/esp-idf-bt.sh
+      - .github/requirements.in
       - .github/requirements.txt
       - .github/workflows/flake.yml
   pull_request:
     paths:
       - flake.nix
       - flake.lock
+      - platformio.ini
+      - unflags.py
+      - src/**
       - scripts/esp-idf-bt.sh
+      - .github/requirements.in
       - .github/requirements.txt
       - .github/workflows/flake.yml
   workflow_dispatch:
@@ -22,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: flake-${{ github.event.pull_request.number || github.ref }}
+  group: flake-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -35,19 +43,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@a49548c11d9846ad46ecc0115273879b045f001c
 
       - name: Shell evaluates and fetches ESP-IDF
         run: |
-          nix develop --command bash -c '
-            set -e
-            test -d "$ESP_IDF_BT"
-            test "$ESP_IDF_REV" = "$(scripts/esp-idf-bt.sh revision)"
-          '
+          bt="$(nix develop --command printenv ESP_IDF_BT)"
+          rev="$(nix develop --command printenv ESP_IDF_REV)"
+          test -d "$bt"
+          test "$rev" = "$(scripts/esp-idf-bt.sh revision)"
 
       - name: PlatformIO pin matches nixpkgs
         run: |
-          pinned="$(sed -n 's/^platformio==//p' .github/requirements.txt)"
+          pinned="$(sed -n 's/\r$//;s/^platformio==\([^ ;\\]*\).*$/\1/p' .github/requirements.txt | head -n1)"
           shell="$(nix eval --inputs-from . --raw nixpkgs#platformio-core.version)"
           echo "requirements.txt: $pinned, flake: $shell"
+          test -n "$pinned"
           test "$pinned" = "$shell"
+
+      - name: Native build with the shell toolchain
+        run: nix develop --command pio run -e remote
