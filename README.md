@@ -159,9 +159,13 @@ the libraries' own state and reason numbers:
 The board writes a dump to flash whenever it crashes, in either build, and
 keeps it until the next crash. At startup the debug build prints it:
 
-    [crash] stored dump: task BTC_TASK, integer divide by zero at 0x401cc79a, address 0x00000000
-    [crash] backtrace 0x401cc79a 0x401b1f7a 0x401b1419
+    [crash] stored dump: task BTC_TASK, integer divide by zero at 0x401cc797, address 0x00000000
+    [crash] backtrace 0x401cc797 0x401b1f7a 0x401b1419
     [crash] dumped by firmware d84bdd173, this is 711f5122b
+
+These are the addresses of ESP-IDF's crash summary, the same as on the
+"Backtrace:" line of a live crash: the first one is 3 bytes before the
+instruction that faulted.
 
 To turn those addresses into function names, give them to addr2line with the
 ELF of the firmware that dumped, the one whose sha256sum starts with the
@@ -171,7 +175,7 @@ not been built again since it was uploaded; for "dumped by this firmware" use
 .pio/build/wrover_debug/firmware.elf.
 
     ~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line \
-        -pfiaC -e .pio/build/wrover/firmware.elf 0x401cc79a
+        -pfiaC -e .pio/build/wrover/firmware.elf 0x401cc797
 
 All debug code is in src/wrover_debug/ and is hooked in from outside by the
 linker, so env:wrover, the release build, holds none of it. A release build
