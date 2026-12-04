@@ -77,7 +77,15 @@ using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
                 return 1;
             }
         }
-        port.discard_input();
+        const auto lines = port.read_lines();
+        if (!lines) {
+            std::println(stderr, "{}: connection lost", path);
+            return 1;
+        }
+        for (const std::string& line : *lines) {
+            std::fwrite(line.data(), 1, line.size(), stdout);
+        }
+        std::fflush(stdout);
     }
 }
 

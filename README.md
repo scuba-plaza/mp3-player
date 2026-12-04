@@ -128,7 +128,8 @@ Remote control
 
 A small window on the laptop drives the WROVER player over USB serial with
 real presses and releases, so keys can be held together and a long press is
-just holding the key. Close the serial monitor first, then run:
+just holding the key. Its terminal shows what the board prints, including crash
+reports. Close the serial monitor first, then run:
 
     pio run -e remote -t exec
 

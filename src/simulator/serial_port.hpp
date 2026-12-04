@@ -17,7 +17,6 @@ public:
 
     [[nodiscard]] std::optional<std::vector<std::string>> read_lines();
     [[nodiscard]] bool write(std::string_view bytes);
-    void discard_input();
 
 private:
     explicit SerialPort(platform::FileDescriptor file);

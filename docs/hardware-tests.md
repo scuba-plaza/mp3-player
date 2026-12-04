@@ -35,14 +35,15 @@ Setup
   were used. No test used buttons wired to the GPIO pins.
 
 
-Not yet run by the owner: the current firmware
------------------------------------------------
+The current firmware
+--------------------
 
-The firmware on the board at the end of testing differs from the last one the
-owner tested in two ways: after a lost link the player now stops calling
-within 20 seconds, and the temporary serial logging is gone. Only a boot check
-was made on it (log: card mounted, Bluetooth ready, 58768 bytes of internal
-heap free, no reset loop). Host tests cover the 20 second limit.
+It differs from the firmware of section 12 in two ways: after a lost link the
+player stops calling within 20 seconds, and there is no serial logging. Host
+tests cover the 20 second limit; the owner has not tested it on hardware.
+A boot check showed the card mounted, Bluetooth ready, 58768 bytes of internal
+heap free and no reset loop (log). What the owner has seen on it is in
+sections 13 and 14.
 
 
 1. Display wiring
@@ -276,12 +277,47 @@ Attested, "works" unless stated:
    pop-up work.
 
 
+13. Open bug: brief disconnect while browsing
+---------------------------------------------
+
+Firmware: current.
+
+Attested: while the owner was browsing the library with the headphones
+connected, they disconnected briefly and then reconnected. Seen once. The
+owner did not try to reproduce it.
+
+The cause is unknown and may lie in the headphones. No log exists, because
+this firmware has no serial logging. Whether music was playing, and which side
+started the reconnection, was not reported.
+
+
+14. Open bug: restart when playing a song
+-----------------------------------------
+
+Firmware: current source, first upload of it.
+
+Attested: with the headphones connected, pressing Center on a track turned the
+screen off and the headphones played their disconnect sound; about half a
+second later the screen came back, the headphones reconnected, and the player
+was in the main menu with a different current song. It happened for each of a
+handful of songs. Input came from the remote window.
+
+Then a new build of the same source was uploaded, and it did not happen again:
+many songs played from All Songs, Artists, Albums, Genres and Playlists with
+the serial monitor, and several more with the remote window.
+
+The cause is unknown. No crash report was captured: the remote window used for
+that run discarded what the board prints. Neither later run showed a restart or error in its
+output (log). The brief disconnect of section 13 may be the same fault; this
+is not established.
+
+
 Not attested
 ------------
 
 No hardware observation by the owner exists for any of the following.
 
-- The current firmware, beyond what section "Not yet run" says.
+- The current firmware, beyond the section about it and sections 13 and 14.
 - Audio quality: pitch and speed, including tracks resampled from other sample
   rates; dropouts; playback over long periods or while scrolling.
 - Real playback controlled from the player: pause and resume, next and

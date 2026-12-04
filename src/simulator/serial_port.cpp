@@ -59,11 +59,6 @@ bool SerialPort::write(std::string_view bytes)
     return true;
 }
 
-void SerialPort::discard_input()
-{
-    ::tcflush(file_.get(), TCIFLUSH);
-}
-
 std::optional<std::vector<std::string>> SerialPort::read_lines()
 {
     std::array<char, 256> buffer{};
