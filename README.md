@@ -256,6 +256,10 @@ Layout
     docs/card-format.md the PLAYER/ folder the player reads
     docs/hardware-tests.md what has been observed on real hardware
     scripts/fonts.sh   converts IBM Plex Sans into the LVGL fonts
+    scripts/esp-idf-bt.sh
+                       fetches the ESP-IDF Bluetooth sources that flake.nix
+                       pins, for builds outside nix develop
+    .github/           CI workflows and the setup they share
 
 
 Building
@@ -307,3 +311,21 @@ Regenerate the fixture cards from music-manager with
 `go run ./cmd/pocket-fixture fixtures/card` and
 `go run ./cmd/pocket-fixture -arabic fixtures/arabic-card`, then run
 scripts/fonts.sh after changing the fonts.
+
+
+Continuous integration
+----------------------
+
+GitHub Actions builds every environment and runs the host tests on each pull
+request and each push to main (.github/workflows/ci.yml). It uses plain
+PlatformIO, pinned in .github/requirements.txt, instead of nix develop, which
+is faster there because the shell would also fetch the font tools and the
+fonts. scripts/esp-idf-bt.sh reads `espIdfRevision` from flake.nix, so the
+pinned ESP-IDF revision lives in one place, and .github/workflows/flake.yml
+checks that the flake still builds and that PlatformIO there is the pinned
+version. To build the same way on a machine without Nix, install that
+PlatformIO and g++ 14, then:
+
+    scripts/esp-idf-bt.sh fetch ~/esp-idf-bt
+    export $(scripts/esp-idf-bt.sh env ~/esp-idf-bt)
+    pio run -e wrover
