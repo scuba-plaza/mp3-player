@@ -97,10 +97,11 @@ player reads only as many as `custom_bt_stream_endpoints` in platformio.ini
 allows. The stock Arduino libraries stop at 3, which can hide SBC, the codec
 the player sends, so the build recompiles the affected Bluetooth files with
 the higher limit (bt_endpoints.py). Their source comes from the flake, so
-build env:wrover inside `nix develop`. After an update of the Arduino
-libraries, set `espIdfRevision` in flake.nix to the full form of the ESP-IDF
-revision in their versions.txt and update the source hash next to it. The
-build stops if the revision or the list of affected files no longer fits.
+build env:wrover and env:wrover_debug inside `nix develop`. After an update
+of the Arduino libraries, set `espIdfRevision` in flake.nix to the full form
+of the ESP-IDF revision in their versions.txt and update the source hash next
+to it. The build stops if the revision or the list of affected files no
+longer fits.
 
 The limit of 8 may be too low for headphones that list more endpoints; such
 headphones can fail to connect. It may be raised later: each endpoint costs
@@ -126,13 +127,32 @@ Its keys are the simulator's: arrows, Return or Space, Backspace or Esc,
 c, = and -, and p.
 
 
+Debug build
+-----------
+
+env:wrover_debug is the WROVER player with extra lines on USB serial:
+
+    pio run -e wrover_debug -t upload
+
+Every 5 seconds it prints the free internal memory:
+
+    [mem] internal free 58760, largest block 31732, lowest 52104
+
+All debug code is in src/wrover_debug/ and is hooked in from outside by the
+linker, so env:wrover, the release build, holds none of it. A release build
+that reads any file from that folder fails (debug_guard.py).
+
+
 Layout
 ------
 
-    platformio.ini     build environments: wrover, wrover_display,
-                       wrover_sd, simulator, remote, test and test_ui
+    platformio.ini     build environments: wrover, wrover_debug,
+                       wrover_display, wrover_sd, simulator, remote, test
+                       and test_ui
     unflags.py         applies build_unflags to the framework's flags
-    bt_endpoints.py    rebuilds part of the Bluetooth library for env:wrover
+    bt_endpoints.py    rebuilds part of the Bluetooth library for the
+                       player builds
+    debug_guard.py     fails a release build that read a debug file
     flake.nix          development shell
     .envrc             loads the development shell through direnv
     src/core/          keys, protocol, library reader, queue, player, menus
@@ -145,12 +165,14 @@ Layout
     src/ui/            draws a View with LVGL; fonts and the cover cache
     src/wrover/        WROVER firmware: display, buttons, SD card, MP3
                        decoder and Bluetooth audio
+    src/wrover_debug/  extra serial output of the WROVER debug build
     src/wrover_display/ WROVER display test
     src/wrover_sd/     WROVER SD card check
     src/simulator/     desktop program
     src/remote/        laptop window that sends key presses to the WROVER
                        and its serial port
-    test/              host tests of src/core and src/platform
+    test/              host tests of src/core, src/platform and the debug
+                       build's helpers
     fixtures/card/     library card used by the tests and the simulator
     fixtures/arabic-card/ the same card with two Arabic albums
     scenarios/         key scripts that reach each screen of the design
