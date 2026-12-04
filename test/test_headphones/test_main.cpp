@@ -607,7 +607,7 @@ void app_pairs_headphones_found_by_a_scan()
     rig.press(core::Key::Center);
     assert_calls("inquiry", rig.pass());
     rig.radio.found('A', "Bose QC35 II");
-    TEST_ASSERT_EQUAL_STRING("New, Center pairs", rig.app.view().rows[0].detail.c_str());
+    TEST_ASSERT_EQUAL_STRING("New", rig.app.view().rows[0].detail.c_str());
     rig.press(core::Key::Center);
     assert_calls("cancel_inquiry", rig.pass());
     TEST_ASSERT_EQUAL_STRING("Connecting", rig.app.view().empty->title.c_str());

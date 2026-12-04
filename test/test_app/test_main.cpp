@@ -150,6 +150,7 @@ void without_a_card_or_library_center_checks_again()
     rig.app.load();
     TEST_ASSERT_TRUE(rig.view().layout == Layout::Message);
     assert_text("No memory card", rig.view().empty->title);
+    assert_text("Insert the microSD card with your music.", rig.view().empty->body);
     assert_text("Aria Buds 2", rig.view().status.device);
     rig.press(Key::Down);
     rig.press(Key::Back, Press::Long);
@@ -159,6 +160,7 @@ void without_a_card_or_library_center_checks_again()
     rig.library_card = &empty;
     rig.press(Key::Center);
     assert_text("No library found", rig.view().empty->title);
+    assert_text("Copy your music library to the card.", rig.view().empty->body);
     rig.library_card = &card;
     rig.press(Key::Center);
     TEST_ASSERT_TRUE(rig.view().layout == Layout::MainMenu);
@@ -666,7 +668,7 @@ void clearing_the_queue_asks_first_and_leaves_nothing_next()
     assert_text("Queue", view.title);
     TEST_ASSERT_EQUAL_size_t(1, view.rows.size());
     assert_text("Nothing is next", view.empty->title);
-    assert_text("Use Play next or Add to queue to line up more songs.", view.empty->body);
+    assert_text("", view.empty->body);
 }
 
 void open_settings(Rig& rig)
@@ -860,13 +862,13 @@ void bluetooth_lists_devices_and_connects_a_paired_one()
     assert_text("Paired", view.rows[1].detail);
     assert_text("Scan for new devices", view.rows[3].title);
     rig.press(Key::Down);
-    assert_text("Center connects", rig.view().rows[1].detail);
+    assert_text("Paired", rig.view().rows[1].detail);
     rig.press(Key::Center);
     rig.pass(1000);
     view = rig.view();
     TEST_ASSERT_TRUE(view.layout == Layout::Message);
     assert_text("Connecting", view.empty->title);
-    assert_text("Car speaker. Press Back to cancel.", view.empty->body);
+    assert_text("Car speaker", view.empty->body);
     assert_text("Connecting…", view.status.device);
     TEST_ASSERT_TRUE(view.status.connected);
     rig.pass(1000);
@@ -887,6 +889,7 @@ void a_device_out_of_reach_gives_up_after_15_s()
     rig.pass(15'000);
     core::View view = rig.view();
     assert_text("Couldn't connect", view.empty->title);
+    assert_text("Check that the headphones are on and close by.", view.empty->body);
     TEST_ASSERT_FALSE(view.status.connected);
     rig.press(Key::Back);
     assert_text("Bluetooth", rig.view().title);
@@ -904,7 +907,7 @@ void scanning_finds_new_devices_and_center_pairs_one()
     rig.pass(1000);
     core::View view = rig.view();
     assert_text("Desk headset", view.rows[3].title);
-    assert_text("New, Center pairs", view.rows[3].detail);
+    assert_text("New", view.rows[3].detail);
     TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Label);
     assert_text("Scanning…", view.rows[4].title);
     rig.press(Key::Center);

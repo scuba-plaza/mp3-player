@@ -924,7 +924,7 @@ private:
         view.focus = queue_display(screen.focus) - screen.top;
         focus_tint(view);
         if (upcoming.empty()) {
-            view.empty = Empty{"Nothing is next", "Use Play next or Add to queue to line up more songs."};
+            view.empty = Empty{"Nothing is next", ""};
         }
     }
 
@@ -1294,10 +1294,10 @@ private:
                 row.detail = "Connected";
             }
             else if (i >= paired) {
-                row.detail = "New, Center pairs";
+                row.detail = "New";
             }
             else {
-                row.detail = i == screen.focus ? "Center connects" : "Paired";
+                row.detail = "Paired";
             }
             view.rows.push_back(std::move(row));
         }
@@ -1318,10 +1318,10 @@ private:
     {
         view.layout = Layout::Message;
         if (screen.failed) {
-            view.empty = Empty{"Couldn't connect", "Check that the headphones are on and close by, then press Center to try again."};
+            view.empty = Empty{"Couldn't connect", "Check that the headphones are on and close by."};
         }
         else {
-            view.empty = Empty{"Connecting", screen.name + ". Press Back to cancel."};
+            view.empty = Empty{"Connecting", screen.name};
             view.status.device = "Connecting…";
             view.status.connected = true;
         }
@@ -1608,9 +1608,9 @@ private:
         case Message::Starting:
             return {"Loading library", "Reading songs from the card"};
         case Message::NoCard:
-            return {"No memory card", "Insert the microSD card with your music, then press Center to check again."};
+            return {"No memory card", "Insert the microSD card with your music."};
         case Message::NoLibrary:
-            return {"No library found", "Copy your music library to the card, then press Center to scan again."};
+            return {"No library found", "Copy your music library to the card."};
         case Message::PoweringOff:
             return {"Powering off", ""};
         }
