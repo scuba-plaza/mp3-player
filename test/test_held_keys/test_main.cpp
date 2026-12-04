@@ -42,6 +42,16 @@ void release_all_lets_go_of_every_held_key_once()
     TEST_ASSERT_TRUE(keys.release_all().empty());
 }
 
+void any_is_true_only_while_a_key_is_held()
+{
+    core::HeldKeys keys;
+    TEST_ASSERT_FALSE(keys.any());
+    static_cast<void>(keys.set(Key::Down, true));
+    TEST_ASSERT_TRUE(keys.any());
+    static_cast<void>(keys.set(Key::Down, false));
+    TEST_ASSERT_FALSE(keys.any());
+}
+
 }
 
 int main()
@@ -49,5 +59,6 @@ int main()
     UNITY_BEGIN();
     RUN_TEST(a_press_and_a_release_each_send_one_message);
     RUN_TEST(release_all_lets_go_of_every_held_key_once);
+    RUN_TEST(any_is_true_only_while_a_key_is_held);
     return UNITY_END();
 }

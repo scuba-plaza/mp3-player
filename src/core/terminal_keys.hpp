@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,6 +22,7 @@ public:
     static constexpr std::uint32_t tap_ms = 80;
     static constexpr std::uint32_t hold_ms = 1000;
     static constexpr std::uint32_t escape_ms = 50;
+    static constexpr std::uint32_t remote_timeout_ms = 1500;
 
     void feed(std::uint8_t byte, std::uint32_t now_ms)
     {
@@ -78,6 +80,7 @@ public:
             state_ = State::Idle;
             start(Key::Back, tap_ms, now_ms);
         }
+        release_silent_remote(now_ms);
         std::vector<TimedEdge> due;
         std::vector<TimedEdge> later;
         for (const TimedEdge& pending : pending_) {
@@ -108,12 +111,31 @@ private:
         line_ += byte;
         if (byte == '\n') {
             state_ = State::Idle;
+            remote_seen_ms_ = now_ms;
+            if (trim_line_end(line_) == keep_alive_line) {
+                return;
+            }
             if (const std::optional<Edge> edge = parse_line(line_)) {
+                remote_held_[static_cast<std::size_t>(edge->key)] = edge->down;
                 pending_.push_back({*edge, now_ms});
             }
         }
         else if (line_.size() >= longest_line) {
             state_ = State::Idle;
+        }
+    }
+
+    void release_silent_remote(std::uint32_t now_ms)
+    {
+        if (now_ms - remote_seen_ms_ < remote_timeout_ms) {
+            return;
+        }
+        for (const Key key : all_keys) {
+            bool& held = remote_held_[static_cast<std::size_t>(key)];
+            if (held) {
+                held = false;
+                pending_.push_back({{key, false}, now_ms});
+            }
         }
     }
 
@@ -196,6 +218,8 @@ private:
     std::string params_;
     std::string line_;
     std::uint32_t escape_at_ms_ = 0;
+    std::uint32_t remote_seen_ms_ = 0;
+    std::array<bool, all_keys.size()> remote_held_{};
     std::vector<TimedEdge> pending_;
 };
 

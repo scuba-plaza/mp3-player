@@ -33,7 +33,10 @@ VCC; a module with its own voltage regulator takes 5V.
     SD MISO        IO19
     SD CS          IO15
 
-Keep MISO off IO12, whose level at reset selects the flash voltage.
+Keep MISO off IO12, whose level at reset selects the flash voltage. IO2, IO5
+and IO15 also set boot options when the board resets: a button on IO2 must not
+be held while it resets, and IO15, the card's CS, wants its module's pull-up to
+keep the boot messages on.
 
 Buttons connect a GPIO to GND and use the internal pull-ups:
 
@@ -79,6 +82,28 @@ only if they differ from what is saved. It starts with nothing playing.
 
 At startup it prints why the board last restarted, for example
 `restart reason: crash (4)`.
+
+The screen goes dark after 30 seconds without a key (Settings, Screen off).
+While it is dark only Power and the volume keys do anything, so wake it with
+Power first; the arrow keys and Center are ignored until then.
+
+
+Keys over USB serial
+--------------------
+
+`pio device monitor` sends what you type to the board, which reads it as keys:
+
+    arrows             Up, Down, Left, Right (Shift+arrow holds the key)
+    Return, Space      Center (Tab holds it)
+    Backspace, Esc     Back
+    c, C               Context, held Context
+    = or +, - or _     volume up and down
+    p, P               Power, held Power (power off)
+
+A typed key is pressed and let go on its own, 80 ms later, or after a second
+for a held one, and keys cannot be held together; the remote window below can.
+Caps Lock turns p and c into holds. Opening the port can reset the board, so
+wait for it to start before typing, and wake a dark screen with p.
 
 
 Music and headphones
@@ -136,6 +161,11 @@ It uses /dev/ttyUSB0. Pass another port to the built program:
 The window has to have the keyboard focus; losing it releases every key.
 Its keys are the simulator's: arrows, Return or Space, Backspace or Esc,
 c, = and -, and p.
+
+While a key is held the window sends a keep-alive line every 250 ms. If the
+board hears nothing from the window for 1.5 seconds, it lets go of every key
+the window held, so closing the window by force or pulling the cable cannot
+leave a key stuck.
 
 
 Debug build
@@ -249,7 +279,7 @@ Build and run the simulator:
 
 Run the host tests:
 
-    pio test -e test
+    pio test -e test -e test_ui
 
 The simulator reads the card in fixtures/card. Pass a card folder to use
 another:
@@ -263,7 +293,7 @@ Its keys:
     Backspace, Esc     Back
     c                  Context
     = and -            volume up and down
-    p                  Power
+    p                  Power (also wakes a dark screen)
     h                  drop the headphones
     b                  lower the battery by 5%
 

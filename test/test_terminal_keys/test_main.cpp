@@ -158,9 +158,41 @@ void remote_messages_press_and_release_exactly_when_they_arrive()
     core::TerminalKeys keys;
     feed(keys, core::to_remote({Key::Down, true}), 100);
     assert_edges({{Key::Down, true}}, keys.take(100));
-    assert_edges({}, keys.take(5000));
-    feed(keys, core::to_remote({Key::Down, false}), 6000);
-    assert_edges({{Key::Down, false}}, keys.take(6000));
+    feed(keys, core::to_keep_alive(), 1000);
+    assert_edges({}, keys.take(1000 + core::TerminalKeys::remote_timeout_ms - 1));
+    feed(keys, core::to_remote({Key::Down, false}), 2000);
+    assert_edges({{Key::Down, false}}, keys.take(2000));
+    assert_edges({}, keys.take(2000 + core::TerminalKeys::remote_timeout_ms));
+}
+
+void a_silent_remote_lets_go_of_its_held_keys()
+{
+    core::TerminalKeys keys;
+    feed(keys, core::to_remote({Key::Down, true}), 100);
+    feed(keys, core::to_remote({Key::Power, true}), 100);
+    assert_edges({{Key::Down, true}, {Key::Power, true}}, keys.take(100));
+    assert_edges({}, keys.take(100 + core::TerminalKeys::remote_timeout_ms - 1));
+    assert_edges({{Key::Down, false}, {Key::Power, false}}, keys.take(100 + core::TerminalKeys::remote_timeout_ms));
+    assert_edges({}, keys.take(100000));
+}
+
+void keep_alives_hold_a_remote_key_for_as_long_as_they_come()
+{
+    core::TerminalKeys keys;
+    feed(keys, core::to_remote({Key::Down, true}), 0);
+    assert_edges({{Key::Down, true}}, keys.take(0));
+    for (std::uint32_t now = 250; now <= 10000; now += 250) {
+        feed(keys, core::to_keep_alive(), now);
+        assert_edges({}, keys.take(now));
+    }
+}
+
+void a_keep_alive_alone_presses_nothing()
+{
+    core::TerminalKeys keys;
+    feed(keys, core::to_keep_alive(), 0);
+    assert_edges({}, keys.take(0));
+    assert_edges({}, keys.take(100000));
 }
 
 void a_second_key_leaves_a_remotely_held_key_scrolling()
@@ -218,6 +250,9 @@ int main()
     RUN_TEST(a_tap_stays_short_when_the_release_is_taken_late);
     RUN_TEST(a_second_tap_read_after_a_stall_is_not_dropped);
     RUN_TEST(remote_messages_press_and_release_exactly_when_they_arrive);
+    RUN_TEST(a_silent_remote_lets_go_of_its_held_keys);
+    RUN_TEST(keep_alives_hold_a_remote_key_for_as_long_as_they_come);
+    RUN_TEST(a_keep_alive_alone_presses_nothing);
     RUN_TEST(a_second_key_leaves_a_remotely_held_key_scrolling);
     RUN_TEST(a_broken_remote_message_is_dropped_and_typing_still_works);
     RUN_TEST(unknown_bytes_and_sequences_are_ignored);

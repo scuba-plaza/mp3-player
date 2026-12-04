@@ -60,6 +60,9 @@ Attested:
   left, green top right, blue bottom left, white bottom right, "TOP" at the
   top and "Bottom" at the bottom.
 
+The display test has changed since: it now writes "TOP", "R G", "B W",
+"BOTTOM" and the size, and steps the backlight, which the owner has not seen.
+
 
 2. Player with serial keys
 --------------------------
@@ -318,6 +321,12 @@ kept. Inferred by decoding it with the saved image of commit 0ad6ae1: the fault
 is in the Bluetooth audio encoder (`SBC_Encoder_Init`) while the audio stream
 was being opened, with a zero divisor register. That the dump comes from this
 restart is not established.
+
+Reading the ESP-IDF source of the pinned revision, not hardware: the divisor can
+only be the encoder's block count or sub-band count, and only if its settings
+structure is all zero when the encoder starts, for example after an unchecked
+allocation failure or a setup that raced a teardown. Nothing in the player's
+decoder, resampler or streamer runs on that task. This is a hypothesis.
 
 
 Not attested

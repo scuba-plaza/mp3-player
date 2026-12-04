@@ -974,13 +974,17 @@ private:
         return data;
     }
 
-    void save_settings()
+    bool save_settings()
     {
         const Settings data = current_settings();
-        if (data != saved_) {
-            storage_.write(settings_file, data);
-            saved_ = data;
+        if (data == saved_) {
+            return true;
         }
+        if (!storage_.write(settings_file, data)) {
+            return false;
+        }
+        saved_ = data;
+        return true;
     }
 
     void save_settled_settings()
@@ -990,8 +994,8 @@ private:
             seen_ = data;
             seen_at_ms_ = clock_.now_ms();
         }
-        else if (clock_.now_ms() - seen_at_ms_ >= settle_ms) {
-            save_settings();
+        else if (clock_.now_ms() - seen_at_ms_ >= settle_ms && !save_settings()) {
+            seen_at_ms_ = clock_.now_ms();
         }
     }
 

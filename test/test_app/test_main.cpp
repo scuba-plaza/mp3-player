@@ -699,6 +699,23 @@ void a_burst_of_volume_changes_is_written_once_after_it_settles()
     TEST_ASSERT_EQUAL_size_t(1, rig.storage.writes());
 }
 
+void a_failed_write_is_tried_again_after_the_next_settle_time()
+{
+    Rig rig;
+    rig.storage.fail_writes(true);
+    rig.press(Key::VolumeDown);
+    rig.pass(10);
+    rig.pass(5'000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.attempts());
+    rig.pass(4'000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.attempts());
+    rig.storage.fail_writes(false);
+    rig.pass(1'100);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.writes());
+    Boot boot{rig.storage};
+    TEST_ASSERT_EQUAL_UINT8(55, boot.player.volume());
+}
+
 void nothing_is_written_when_nothing_changed()
 {
     Rig rig;
@@ -1229,6 +1246,7 @@ int main()
     RUN_TEST(with_the_screen_off_volume_keys_still_work_and_holding_them_skips);
     RUN_TEST(the_next_start_keeps_volume_and_repeat_but_has_nothing_playing);
     RUN_TEST(a_burst_of_volume_changes_is_written_once_after_it_settles);
+    RUN_TEST(a_failed_write_is_tried_again_after_the_next_settle_time);
     RUN_TEST(nothing_is_written_when_nothing_changed);
     RUN_TEST(without_a_card_the_saved_volume_is_left_alone);
     RUN_TEST(saved_values_out_of_range_are_held_within_it);

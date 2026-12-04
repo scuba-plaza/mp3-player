@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -22,6 +23,11 @@ public:
         }
         held = down;
         return to_remote({key, down});
+    }
+
+    [[nodiscard]] bool any() const
+    {
+        return std::ranges::any_of(held_, [](bool held) { return held; });
     }
 
     [[nodiscard]] std::vector<std::string> release_all()

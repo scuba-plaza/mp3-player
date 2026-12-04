@@ -6,11 +6,15 @@
 #include <utility>
 
 #include <fcntl.h>
+#include <poll.h>
 #include <termios.h>
 #include <unistd.h>
 
 namespace remote {
 namespace {
+
+constexpr int write_timeout_ms = 1000;
+constexpr std::size_t longest_pending = 65536;
 
 std::error_code last_error()
 {
@@ -39,6 +43,7 @@ std::expected<SerialPort, std::error_code> SerialPort::open(const char* path)
     ::cfmakeraw(&options);
     ::cfsetspeed(&options, B115200);
     options.c_cflag |= CLOCAL | CREAD;
+    options.c_cflag &= ~static_cast<tcflag_t>(HUPCL);
     if (::tcsetattr(file.get(), TCSANOW, &options) != 0) {
         return std::unexpected{last_error()};
     }
@@ -52,7 +57,13 @@ bool SerialPort::write(std::string_view bytes)
         if (count > 0) {
             bytes.remove_prefix(static_cast<std::size_t>(count));
         }
-        else if (errno != EAGAIN && errno != EINTR) {
+        else if (errno == EAGAIN) {
+            pollfd waiting{file_.get(), POLLOUT, 0};
+            if (::poll(&waiting, 1, write_timeout_ms) <= 0) {
+                return false;
+            }
+        }
+        else if (errno != EINTR) {
             return false;
         }
     }
@@ -72,6 +83,10 @@ std::optional<std::vector<std::string>> SerialPort::read_lines()
             break;
         }
         return std::nullopt;
+    }
+
+    if (pending_.size() > longest_pending && pending_.find('\n') == std::string::npos) {
+        pending_.clear();
     }
 
     std::vector<std::string> lines;

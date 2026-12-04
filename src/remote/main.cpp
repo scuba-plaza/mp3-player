@@ -20,6 +20,7 @@ constexpr const char* default_port = "/dev/ttyUSB0";
 constexpr int window_width = 360;
 constexpr int window_height = 120;
 constexpr int wait_ms = 20;
+constexpr std::uint32_t keep_alive_ms = 250;
 constexpr std::uint8_t background = 64;
 
 using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
@@ -60,6 +61,7 @@ using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
         return 1;
     }
     core::HeldKeys keys;
+    std::uint32_t last_keep_alive = SDL_GetTicks();
     while (true) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, wait_ms) != 0) {
@@ -74,6 +76,14 @@ using Window = std::unique_ptr<SDL_Window, void (*)(SDL_Window*)>;
             }
             if (event.type == SDL_WINDOWEVENT && (event.window.event == SDL_WINDOWEVENT_EXPOSED || event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) && !paint(window.get())) {
                 std::println(stderr, "{}", SDL_GetError());
+                return 1;
+            }
+        }
+        const std::uint32_t now = SDL_GetTicks();
+        if (keys.any() && now - last_keep_alive >= keep_alive_ms) {
+            last_keep_alive = now;
+            if (!port.write(core::to_keep_alive())) {
+                std::println(stderr, "{}: connection lost", path);
                 return 1;
             }
         }
