@@ -137,7 +137,9 @@ env:wrover_debug is the WROVER player with extra lines on USB serial:
 
     pio run -e wrover_debug -t upload
 
-Every 5 seconds it prints the free internal memory:
+Printing takes time, so a timing fault may behave differently in this build.
+Every 5 seconds, and after every change of the audio connection, it prints the
+free internal memory:
 
     [mem] internal free 58760, largest block 31732, lowest 52104
 
@@ -147,6 +149,12 @@ of the button pins, bounce included.
 
     [key] serial +CENTER
     [key] pin 27 low
+
+Bluetooth events, and the commands the player sends with their results, carry
+the libraries' own state and reason numbers:
+
+    [bt] command connect 4c:87:5d:01:02:03 -> 0
+    [bt] a2dp connection 4c:87:5d:01:02:03 state 2 reason 0 mtu 895
 
 The board writes a dump to flash whenever it crashes, in either build, and
 keeps it until the next crash. At startup the debug build prints it:

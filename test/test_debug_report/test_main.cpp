@@ -82,6 +82,12 @@ void serial_input_is_reported_as_the_edges_the_player_reads()
     TEST_ASSERT_EQUAL_STRING("[key] serial -CENTER", log.take(100).at(0).c_str());
 }
 
+void an_address_is_six_hex_pairs()
+{
+    const std::array<std::uint8_t, 6> address{0x4c, 0x87, 0x5d, 0x01, 0x02, 0xff};
+    TEST_ASSERT_EQUAL_STRING("4c:87:5d:01:02:ff", wrover_debug::address_text(address).c_str());
+}
+
 }
 
 int main()
@@ -94,5 +100,6 @@ int main()
     RUN_TEST(a_crash_of_this_firmware_with_an_unnamed_cause_and_a_broken_trace);
     RUN_TEST(a_pin_is_reported_only_when_its_level_changes);
     RUN_TEST(serial_input_is_reported_as_the_edges_the_player_reads);
+    RUN_TEST(an_address_is_six_hex_pairs);
     return UNITY_END();
 }

@@ -33,6 +33,11 @@ namespace wrover_debug {
         static_cast<unsigned>(free_bytes), static_cast<unsigned>(largest_block), static_cast<unsigned>(lowest_free));
 }
 
+[[nodiscard]] inline std::string address_text(std::span<const std::uint8_t, 6> address)
+{
+    return formatted("%02x:%02x:%02x:%02x:%02x:%02x", address[0], address[1], address[2], address[3], address[4], address[5]);
+}
+
 struct Crash {
     std::string_view task;
     std::uint32_t cause;
