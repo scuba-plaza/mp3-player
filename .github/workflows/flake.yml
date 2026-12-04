@@ -60,5 +60,8 @@ jobs:
           test -n "$pinned"
           test "$pinned" = "$shell"
 
+      - name: Allow the shell's user namespace sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Native build with the shell toolchain
         run: nix develop --command pio run -e remote
