@@ -20,6 +20,10 @@ affected_sources = [
     "host/bluedroid/stack/avdt/avdt_scb_act.c",
 ]
 
+patched_sources = {
+    "host/bluedroid/bta/av/bta_av_aact.c": "patches/bta_av_aact.patch",
+}
+
 
 def tool(name):
     return shutil.which(env.subst(name), path=env["ENV"]["PATH"])
@@ -72,6 +76,12 @@ def compile_flags(source_root, libraries, endpoints):
     ]
 
 
+def compile_object(compiler, flags, source, output):
+    built = output / f"{source.name}.obj"
+    run([compiler, *flags, "-c", str(source), "-o", str(built)])
+    return str(built)
+
+
 def patched_archive():
     libraries = Path(env.PioPlatform().get_package_dir("framework-arduinoespressif32-esp32-libs"))
     if "ESP_IDF_BT" not in os.environ or "ESP_IDF_REV" not in os.environ:
@@ -79,6 +89,8 @@ def patched_archive():
     check_source_revision(libraries)
     source_root = Path(os.environ["ESP_IDF_BT"])
     endpoints = int(env.GetProjectOption("custom_bt_stream_endpoints"))
+    project = Path(env.subst("$PROJECT_DIR"))
+    patches = {source: (project / patch).read_text() for source, patch in patched_sources.items()}
     shipped = libraries / "lib" / "libbt.a"
     output = Path(env.subst("$BUILD_DIR")) / "btstack"
     archive = output / "libbt.a"
@@ -87,18 +99,19 @@ def patched_archive():
     check_affected_members(compiler, shipped)
     flags = compile_flags(source_root, libraries, endpoints)
     inputs = json.dumps(
-        [compiler, flags, affected_sources, str(shipped), shipped.stat().st_size, shipped.stat().st_mtime_ns]
+        [compiler, flags, affected_sources, patches, str(shipped), shipped.stat().st_size, shipped.stat().st_mtime_ns]
     )
     if archive.exists() and stamp.exists() and stamp.read_text() == inputs:
         return archive
     print(f"Rebuilding Bluetooth audio for {endpoints} stream endpoints")
     output.mkdir(parents=True, exist_ok=True)
     stamp.unlink(missing_ok=True)
-    objects = []
-    for source in affected_sources:
-        built = output / f"{Path(source).name}.obj"
-        run([compiler, *flags, "-c", str(source_root / source), "-o", str(built)])
-        objects.append(str(built))
+    objects = [compile_object(compiler, flags, source_root / source, output) for source in affected_sources]
+    for source, patch in patched_sources.items():
+        copy = output / Path(source).name
+        shutil.copyfile(source_root / source, copy)
+        run([tool("patch"), "--quiet", "--fuzz=0", str(copy), str(project / patch)])
+        objects.append(compile_object(compiler, flags, copy, output))
     shutil.copyfile(shipped, archive)
     run([tool("$AR"), "r", str(archive), *objects])
     stamp.write_text(inputs)

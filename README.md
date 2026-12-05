@@ -144,6 +144,11 @@ The limit of 8 may be too low for headphones that list more endpoints; such
 headphones can fail to connect. It may be raised later: each endpoint costs
 about 460 bytes of heap and no IRAM.
 
+The same build applies patches/bta_av_aact.patch to the library. Headphones may
+set up audio themselves while the player is still asking what they can play. The
+stock library then drops its next question, and the player crashes with a divide
+by zero as soon as it plays. The build stops if the patch no longer applies.
+
 
 Remote control
 --------------
@@ -230,6 +235,7 @@ Layout
     unflags.py         applies build_unflags to the framework's flags
     bt_endpoints.py    rebuilds part of the Bluetooth library for the
                        player builds
+    patches/           fixes applied to that library
     debug_guard.py     fails a release build that read a debug file
     flake.nix          development shell
     .envrc             loads the development shell through direnv

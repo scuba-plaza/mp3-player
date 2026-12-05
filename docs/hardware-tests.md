@@ -1,8 +1,8 @@
 Hardware test record
 ====================
 
-What the owner of this player has observed on real hardware, 2026-12-03 and
-2026-12-04. Use it as the factual floor for a review: anything not listed as
+What the owner of this player has observed on real hardware, 2026-12-03 to
+2026-12-05. Use it as the factual floor for a review: anything not listed as
 attested here has not been shown to work on hardware, whatever the host tests
 or the README say.
 
@@ -44,7 +44,8 @@ prints the restart reason at startup. Host tests cover the 20 second limit; the
 owner has not tested it, or seen the restart line, on hardware.
 A boot check of commit 0ad6ae1, which lacks that line, showed the card mounted,
 Bluetooth ready, 58768 bytes of internal heap free and no reset loop (log).
-What the owner has seen on commit 0ad6ae1 is in sections 13 and 14.
+What the owner has seen on commit 0ad6ae1 is in sections 13 and 14. Section 15
+was run on commit 3d2cbf6 and on the fix made on top of it.
 
 
 1. Display wiring
@@ -328,14 +329,54 @@ structure is all zero when the encoder starts, for example after an unchecked
 allocation failure or a setup that raced a teardown. Nothing in the player's
 decoder, resampler or streamer runs on that task. This is a hypothesis.
 
+Section 15 has a crash with the same fault, its cause and its fix. That the
+restart described here was that crash is likely, not established.
+
+
+15. Crash when playing after a reset
+------------------------------------
+
+Firmware: release build of commit 3d2cbf6.
+
+Attested: after a song had played at volume 45 for a few minutes, the owner
+pressed EN. The player restarted and the headphones disconnected and connected
+again. Choosing the first track in Songs showed Now Playing for a moment, then
+the player crashed. The same steps crashed it a second time.
+
+Log: both crashes were an integer divide by zero on the Bluetooth task.
+Decoded with the image of that build, it is in `SBC_Encoder_Init` while the
+audio stream was being opened.
+
+Firmware: debug build with trace lines added inside the Bluetooth library, not
+committed.
+
+Log: after the reset the headphones set up the audio while the player was still
+asking what they can play. The library's next question was refused as busy, it
+took the older answer in its place, and so never recorded that they play SBC.
+Setting up the codec then failed, and the encoder started with all its settings
+zero.
+
+Firmware: the same traced debug build with `patches/bta_av_aact.patch`, the
+fix. The owner replied "done", reporting no failure, to this list:
+
+1. Start the player, wait for the headphones, play the first song for about a
+   minute.
+2. Press EN while it plays, wait for the headphones, play the first song.
+3. Repeat step 2 twice.
+
+Log: four starts, no crash and no new crash dump. In three of them the
+headphones interrupted as before, and the library asked again and recorded SBC.
+Audio streaming started in all four and ran for about a minute in the first
+three and about 10 seconds in the last.
+
 
 Not attested
 ------------
 
 No hardware observation by the owner exists for any of the following.
 
-- The current firmware, including its restart reason line.
-- The debug build (`wrover_debug`).
+- The current firmware as a release build, including the fix of section 15.
+- The debug build (`wrover_debug`) beyond the runs of section 15.
 - Audio quality: pitch and speed, including tracks resampled from other sample
   rates; dropouts; playback over long periods or while scrolling.
 - Real playback controlled from the player: pause and resume, next and
