@@ -1,0 +1,89 @@
+name: Set up PlatformIO
+description: Python, PlatformIO, its package cache and the toolchain the chosen platform needs
+
+inputs:
+  platform:
+    description: esp32 or native
+    required: true
+  sdl:
+    description: Install SDL2 and pkg-config, which the simulator and remote environments link against
+    required: false
+    default: "false"
+  esp-idf:
+    description: Fetch the ESP-IDF Bluetooth sources pinned in flake.nix
+    required: false
+    default: "false"
+
+outputs:
+  cache-key:
+    description: Key under which this job's PlatformIO packages are cached
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: true when the packages were restored from an exact match of cache-key
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Install PlatformIO
+      shell: bash
+      run: python -m pip install --disable-pip-version-check --require-hashes -r .github/requirements.txt
+
+    - id: key
+      name: Work out the cache key
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        PYTHON: ${{ steps.python.outputs.python-version }}
+      run: |
+        pio_version="$(sed -n 's/\r$//;s/^platformio==\([^ ;\\]*\).*$/\1/p' .github/requirements.txt | head -n1)"
+        if [ -z "$pio_version" ]; then
+            echo "platformio is not pinned in .github/requirements.txt" >&2
+            exit 1
+        fi
+        pins="$(grep -E '@[0-9]' platformio.ini | sort -u | sha256sum | cut -c1-16)"
+        echo "key=pio-v1-${RUNNER_OS}-${PLATFORM}-py${PYTHON}-pio${pio_version}-${pins}" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      name: Restore PlatformIO packages
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.platformio
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Install the native toolchain
+      if: inputs.platform == 'native'
+      shell: bash
+      env:
+        SDL: ${{ inputs.sdl }}
+      run: |
+        packages=()
+        if ! command -v gcc-14 > /dev/null || ! command -v g++-14 > /dev/null; then
+            packages+=(gcc-14 g++-14)
+        fi
+        if [ "$SDL" = "true" ]; then
+            packages+=(libsdl2-dev pkg-config)
+        fi
+        if [ "${#packages[@]}" -gt 0 ]; then
+            echo "installing ${packages[*]}"
+            sudo apt-get update -qq -o Acquire::Retries=3
+            sudo apt-get install -y -qq -o Acquire::Retries=3 --no-install-recommends "${packages[@]}"
+        else
+            echo "gcc-14 and g++-14 are already installed"
+        fi
+        mkdir -p "$RUNNER_TEMP/gcc-14"
+        ln -sf "$(command -v gcc-14)" "$RUNNER_TEMP/gcc-14/gcc"
+        ln -sf "$(command -v g++-14)" "$RUNNER_TEMP/gcc-14/g++"
+        echo "$RUNNER_TEMP/gcc-14" >> "$GITHUB_PATH"
+
+    - name: Fetch the ESP-IDF Bluetooth sources
+      if: inputs.esp-idf == 'true'
+      shell: bash
+      run: |
+        scripts/esp-idf-bt.sh fetch "$HOME/esp-idf-bt"
+        scripts/esp-idf-bt.sh env "$HOME/esp-idf-bt" >> "$GITHUB_ENV"

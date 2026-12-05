@@ -1,11 +1,13 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <utility>
 
 #include "core/app.hpp"
+#include "core/key_recognizer.hpp"
 #include "platform/fake_audio.hpp"
 #include "platform/fake_bluetooth.hpp"
 #include "platform/fake_clock.hpp"
@@ -148,6 +150,7 @@ void without_a_card_or_library_center_checks_again()
     rig.app.load();
     TEST_ASSERT_TRUE(rig.view().layout == Layout::Message);
     assert_text("No memory card", rig.view().empty->title);
+    assert_text("Insert the microSD card with your music.", rig.view().empty->body);
     assert_text("Aria Buds 2", rig.view().status.device);
     rig.press(Key::Down);
     rig.press(Key::Back, Press::Long);
@@ -157,6 +160,7 @@ void without_a_card_or_library_center_checks_again()
     rig.library_card = &empty;
     rig.press(Key::Center);
     assert_text("No library found", rig.view().empty->title);
+    assert_text("Copy your music library to the card.", rig.view().empty->body);
     rig.library_card = &card;
     rig.press(Key::Center);
     TEST_ASSERT_TRUE(rig.view().layout == Layout::MainMenu);
@@ -178,6 +182,22 @@ void the_screen_goes_off_after_30_s_and_power_wakes_it()
     TEST_ASSERT_TRUE(rig.view().layout == Layout::Off);
 }
 
+void the_backlight_is_off_whenever_the_screen_is()
+{
+    Rig rig;
+    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
+    rig.pass(30'000);
+    TEST_ASSERT_EQUAL_UINT8(0, rig.app.brightness());
+    rig.press(Key::VolumeUp);
+    TEST_ASSERT_EQUAL_UINT8(0, rig.app.brightness());
+    rig.press(Key::Power);
+    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
+    rig.press(Key::Power);
+    TEST_ASSERT_EQUAL_UINT8(0, rig.app.brightness());
+    rig.press(Key::Power, Press::Long);
+    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
+}
+
 void with_the_screen_off_volume_keys_still_work_and_holding_them_skips()
 {
     Rig rig;
@@ -191,34 +211,6 @@ void with_the_screen_off_volume_keys_still_work_and_holding_them_skips()
     TEST_ASSERT_EQUAL_UINT8(65, rig.player.volume());
     TEST_ASSERT_EQUAL_size_t(28, rig.player.queue().upcoming().size());
 }
-
-void powering_off_saves_the_place_and_the_next_start_waits_paused_on_the_main_menu()
-{
-    Rig rig;
-    rig.press(Key::Center);
-    rig.press(Key::Down);
-    rig.press(Key::Center);
-    rig.pass(42'000);
-    rig.press(Key::Power, Press::Long);
-    TEST_ASSERT_TRUE(rig.view().layout == Layout::Message);
-    assert_text("Powering off", rig.view().empty->title);
-    assert_text("Your place in Blue Station is saved.", rig.view().empty->body);
-    TEST_ASSERT_TRUE(rig.app.powered_off());
-
-    platform::FakeClock clock;
-    platform::FakeAudio audio{clock, [](core::TrackId) { return 200'000U; }};
-    core::Player player{audio, clock};
-    platform::FakeBluetooth bluetooth{clock, {}, std::nullopt, {}, {}};
-    core::App next{player, clock, rig.storage, bluetooth, []() { return core::Card{true, core::Library::open(card)}; }};
-    next.load();
-    const core::View view = next.view();
-    TEST_ASSERT_TRUE(view.layout == Layout::MainMenu);
-    TEST_ASSERT_FALSE(view.status.connected);
-    assert_text("Blue Station", *view.playing_strip);
-    TEST_ASSERT_TRUE(player.state() == core::PlayState::Paused);
-    TEST_ASSERT_EQUAL_UINT32(42'000, player.position_ms());
-}
-
 
 struct Boot {
     explicit Boot(platform::MemoryStorage& storage, bool present = true)
@@ -371,6 +363,71 @@ void play_first_song(Rig& rig)
     rig.press(Key::Center);
 }
 
+void the_next_start_keeps_volume_and_repeat_but_has_nothing_playing()
+{
+    Rig rig;
+    play_first_song(rig);
+    rig.press(Key::VolumeDown);
+    rig.player.queue().set_repeat(core::Repeat::Shuffle);
+    rig.press(Key::Power, Press::Long);
+    TEST_ASSERT_TRUE(rig.view().layout == Layout::Message);
+    assert_text("Powering off", rig.view().empty->title);
+    assert_text("", rig.view().empty->body);
+    TEST_ASSERT_TRUE(rig.app.powered_off());
+
+    Boot boot{rig.storage};
+    TEST_ASSERT_FALSE(boot.app.view().playing_strip.has_value());
+    TEST_ASSERT_TRUE(boot.player.state() == core::PlayState::Stopped);
+    TEST_ASSERT_EQUAL_UINT8(55, boot.player.volume());
+    TEST_ASSERT_TRUE(boot.player.queue().repeat() == core::Repeat::Shuffle);
+}
+
+void run(Rig& rig, core::KeyRecognizer& keys, std::uint32_t ms)
+{
+    for (std::uint32_t passed = 0; passed < ms; passed += 5) {
+        rig.pass(5);
+        for (const core::KeyEvent event : keys.take(rig.clock.now_ms())) {
+            rig.app.handle(event);
+        }
+    }
+}
+
+std::string position_after(Rig& rig, core::KeyRecognizer& keys, std::uint32_t ms)
+{
+    run(rig, keys, ms);
+    return rig.view().position;
+}
+
+void a_held_down_key_keeps_scrolling_while_the_volume_is_tapped_and_held()
+{
+    Rig rig;
+    rig.press(Key::Center);
+    core::KeyRecognizer keys;
+    keys.press(Key::Down, rig.clock.now_ms());
+    const std::string started = position_after(rig, keys, 700);
+    const std::uint8_t volume = rig.player.volume();
+
+    keys.press(Key::VolumeUp, rig.clock.now_ms());
+    run(rig, keys, 80);
+    keys.release(Key::VolumeUp, rig.clock.now_ms());
+    const std::string after_tap = position_after(rig, keys, 300);
+    const std::uint8_t tapped = rig.player.volume();
+    TEST_ASSERT_TRUE(tapped > volume);
+    TEST_ASSERT_TRUE(after_tap != started);
+
+    keys.press(Key::VolumeDown, rig.clock.now_ms());
+    const std::string during_hold = position_after(rig, keys, 900);
+    TEST_ASSERT_TRUE(rig.player.volume() < tapped);
+    TEST_ASSERT_TRUE(during_hold != after_tap);
+    keys.release(Key::VolumeDown, rig.clock.now_ms());
+    const std::string after_hold = position_after(rig, keys, 300);
+    TEST_ASSERT_TRUE(after_hold != during_hold);
+
+    keys.release(Key::Down, rig.clock.now_ms());
+    const std::string released = position_after(rig, keys, 0);
+    assert_text(released.c_str(), position_after(rig, keys, 1000));
+}
+
 void holding_right_seeks_forward_then_faster_and_release_plays_from_there()
 {
     Rig rig;
@@ -407,6 +464,20 @@ void up_and_down_on_now_playing_show_the_volume_bar_for_a_moment()
     rig.press(Key::Up);
     TEST_ASSERT_TRUE(rig.view().volume == 65);
     rig.pass(1600);
+    TEST_ASSERT_FALSE(rig.view().volume.has_value());
+}
+
+void a_volume_change_from_the_headphones_shows_the_volume_bar_for_a_moment()
+{
+    Rig rig;
+    play_first_song(rig);
+    rig.player.volume_from_headphones(40);
+    rig.pass(0);
+    TEST_ASSERT_TRUE(rig.view().volume == 40);
+    rig.pass(1600);
+    TEST_ASSERT_FALSE(rig.view().volume.has_value());
+    rig.player.volume_from_headphones(40);
+    rig.pass(0);
     TEST_ASSERT_FALSE(rig.view().volume.has_value());
 }
 
@@ -457,13 +528,13 @@ void the_sleep_timer_ending_pauses_with_a_toast_then_powers_off()
     TEST_ASSERT_TRUE(rig.player.state() == core::PlayState::Paused);
     assert_text("Sleep timer ended", *rig.view().toast);
     TEST_ASSERT_FALSE(rig.app.powered_off());
-    rig.press(Key::Down);
+    rig.press(Key::VolumeDown);
     rig.pass(1600);
     TEST_ASSERT_TRUE(rig.app.powered_off());
     TEST_ASSERT_TRUE(rig.view().layout == Layout::Message);
     assert_text("Powering off", rig.view().empty->title);
     Boot boot{rig.storage};
-    TEST_ASSERT_TRUE(boot.app.view().playing_strip.has_value());
+    TEST_ASSERT_EQUAL_UINT8(55, boot.player.volume());
 }
 
 void context_on_a_song_opens_its_page_and_add_to_queue_closes_with_a_toast()
@@ -597,7 +668,7 @@ void clearing_the_queue_asks_first_and_leaves_nothing_next()
     assert_text("Queue", view.title);
     TEST_ASSERT_EQUAL_size_t(1, view.rows.size());
     assert_text("Nothing is next", view.empty->title);
-    assert_text("Use Play next or Add to queue to line up more songs.", view.empty->body);
+    assert_text("", view.empty->body);
 }
 
 void open_settings(Rig& rig)
@@ -606,6 +677,86 @@ void open_settings(Rig& rig)
         rig.press(Key::Down);
     }
     rig.press(Key::Center);
+}
+
+void a_burst_of_volume_changes_is_written_once_after_it_settles()
+{
+    Rig rig;
+    for (int i = 0; i < 3; ++i) {
+        rig.press(Key::VolumeDown);
+        rig.pass(10);
+        rig.pass(4'000);
+    }
+    TEST_ASSERT_EQUAL_size_t(0, rig.storage.writes());
+    rig.pass(1'000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.writes());
+    {
+        Boot boot{rig.storage};
+        TEST_ASSERT_EQUAL_UINT8(45, boot.player.volume());
+    }
+    rig.pass(60'000);
+    rig.press(Key::Power, Press::Long);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.writes());
+}
+
+void a_failed_write_is_tried_again_after_the_next_settle_time()
+{
+    Rig rig;
+    rig.storage.fail_writes(true);
+    rig.press(Key::VolumeDown);
+    rig.pass(10);
+    rig.pass(5'000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.attempts());
+    rig.pass(4'000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.attempts());
+    rig.storage.fail_writes(false);
+    rig.pass(1'100);
+    TEST_ASSERT_EQUAL_size_t(1, rig.storage.writes());
+    Boot boot{rig.storage};
+    TEST_ASSERT_EQUAL_UINT8(55, boot.player.volume());
+}
+
+void nothing_is_written_when_nothing_changed()
+{
+    Rig rig;
+    rig.press(Key::VolumeDown);
+    rig.pass(1'000);
+    rig.press(Key::VolumeUp);
+    rig.pass(10'000);
+    rig.pass(10'000);
+    open_settings(rig);
+    rig.press(Key::Down);
+    rig.press(Key::Center);
+    rig.press(Key::Center);
+    rig.press(Key::Power, Press::Long);
+    TEST_ASSERT_EQUAL_size_t(0, rig.storage.writes());
+}
+
+void without_a_card_the_saved_volume_is_left_alone()
+{
+    Rig rig;
+    rig.press(Key::VolumeDown);
+    rig.press(Key::Power, Press::Long);
+    {
+        Boot without{rig.storage, false};
+        without.app.handle({Key::VolumeDown, Press::Short});
+        without.clock.advance(10'000);
+        without.app.tick();
+        without.clock.advance(10'000);
+        without.app.tick();
+        without.app.handle({Key::Power, Press::Long});
+    }
+    Boot with{rig.storage};
+    TEST_ASSERT_EQUAL_UINT8(55, with.player.volume());
+}
+
+void saved_values_out_of_range_are_held_within_it()
+{
+    platform::MemoryStorage storage;
+    storage.write("SETTINGS", std::array<std::uint8_t, 8>{2, 1, 0, 0, 0, 0, 200, 9});
+    Boot boot{storage};
+    TEST_ASSERT_EQUAL_UINT8(100, boot.player.volume());
+    TEST_ASSERT_TRUE(boot.player.queue().repeat() == core::Repeat::Shuffle);
 }
 
 void settings_lists_bluetooth_first_and_shows_each_value()
@@ -628,7 +779,7 @@ void settings_lists_bluetooth_first_and_shows_each_value()
     assert_text("About", view.rows[4].title);
 }
 
-void brightness_follows_the_focus_center_keeps_it_and_back_restores_it()
+void brightness_changes_only_when_a_value_is_chosen()
 {
     Rig rig;
     open_settings(rig);
@@ -639,12 +790,15 @@ void brightness_follows_the_focus_center_keeps_it_and_back_restores_it()
     TEST_ASSERT_TRUE(view.rows[0].look == core::RowLook::Choice);
     TEST_ASSERT_TRUE(view.focus == 2);
     rig.press(Key::Down);
-    TEST_ASSERT_EQUAL_UINT8(80, rig.app.brightness());
+    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
+    TEST_ASSERT_TRUE(rig.view().rows[2].selected);
     rig.press(Key::Back);
     TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
     rig.press(Key::Center);
     rig.press(Key::Up);
+    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
     rig.press(Key::Center);
+    TEST_ASSERT_EQUAL_UINT8(40, rig.app.brightness());
     assert_text("Settings", rig.view().title);
     assert_text("40%", rig.view().rows[1].trailing);
 }
@@ -725,13 +879,13 @@ void bluetooth_lists_devices_and_connects_a_paired_one()
     assert_text("Paired", view.rows[1].detail);
     assert_text("Scan for new devices", view.rows[3].title);
     rig.press(Key::Down);
-    assert_text("Center connects", rig.view().rows[1].detail);
+    assert_text("Paired", rig.view().rows[1].detail);
     rig.press(Key::Center);
     rig.pass(1000);
     view = rig.view();
     TEST_ASSERT_TRUE(view.layout == Layout::Message);
     assert_text("Connecting", view.empty->title);
-    assert_text("Car speaker. Press Back to cancel.", view.empty->body);
+    assert_text("Car speaker", view.empty->body);
     assert_text("Connecting…", view.status.device);
     TEST_ASSERT_TRUE(view.status.connected);
     rig.pass(1000);
@@ -752,6 +906,7 @@ void a_device_out_of_reach_gives_up_after_15_s()
     rig.pass(15'000);
     core::View view = rig.view();
     assert_text("Couldn't connect", view.empty->title);
+    assert_text("Check that the headphones are on and close by.", view.empty->body);
     TEST_ASSERT_FALSE(view.status.connected);
     rig.press(Key::Back);
     assert_text("Bluetooth", rig.view().title);
@@ -769,7 +924,7 @@ void scanning_finds_new_devices_and_center_pairs_one()
     rig.pass(1000);
     core::View view = rig.view();
     assert_text("Desk headset", view.rows[3].title);
-    assert_text("New, Center pairs", view.rows[3].detail);
+    assert_text("New", view.rows[3].detail);
     TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Label);
     assert_text("Scanning…", view.rows[4].title);
     rig.press(Key::Center);
@@ -895,18 +1050,6 @@ void adding_to_the_queue_without_headphones_and_nothing_playing_is_refused()
     TEST_ASSERT_FALSE(rig.player.queue().current().has_value());
 }
 
-void leaving_brightness_for_the_main_menu_keeps_the_saved_value()
-{
-    Rig rig;
-    open_settings(rig);
-    rig.press(Key::Down);
-    rig.press(Key::Center);
-    rig.press(Key::Down);
-    TEST_ASSERT_EQUAL_UINT8(80, rig.app.brightness());
-    rig.press(Key::Back, Press::Long);
-    TEST_ASSERT_EQUAL_UINT8(60, rig.app.brightness());
-}
-
 
 void open_queue(Rig& rig)
 {
@@ -968,83 +1111,6 @@ void removing_from_the_queue_removes_the_song_the_menu_was_opened_on()
     rig.press(Key::Center);
     TEST_ASSERT_FALSE(queued(rig, target));
     TEST_ASSERT_TRUE(queued(rig, other));
-}
-
-
-core::SavedSession saved_session(core::TrackId current, std::string title)
-{
-    core::SavedSession saved;
-    saved.session.queue.current = core::QueueEntry{current, false};
-    saved.session.queue.list = {current};
-    saved.session.volume = 60;
-    saved.title = std::move(title);
-    saved.source = "Songs";
-    return saved;
-}
-
-void powering_off_without_a_card_keeps_the_place_saved_before()
-{
-    Rig rig;
-    rig.press(Key::Center);
-    rig.press(Key::Down);
-    rig.press(Key::Center);
-    rig.press(Key::Power, Press::Long);
-    {
-        Boot without{rig.storage, false};
-        assert_text("No memory card", without.app.view().empty->title);
-        without.app.handle({Key::Power, Press::Long});
-        TEST_ASSERT_TRUE(without.app.powered_off());
-    }
-    Boot with{rig.storage};
-    TEST_ASSERT_TRUE(with.app.view().playing_strip.has_value());
-    assert_text("Blue Station", *with.app.view().playing_strip);
-}
-
-void a_session_with_an_impossible_repeat_is_not_read()
-{
-    core::SavedSession saved = saved_session(0, "Barn Dance");
-    saved.session.queue.repeat = static_cast<core::Repeat>(9);
-    TEST_ASSERT_FALSE(core::decode(core::encode(saved)).has_value());
-    saved.session.queue.repeat = core::Repeat::All;
-    TEST_ASSERT_TRUE(core::decode(core::encode(saved)).has_value());
-}
-
-void a_session_from_another_library_is_not_restored()
-{
-    platform::MemoryStorage storage;
-    storage.write("SESSION", core::encode(saved_session(40, "Barn Dance")));
-    {
-        Boot boot{storage};
-        TEST_ASSERT_FALSE(boot.app.view().playing_strip.has_value());
-    }
-    storage.write("SESSION", core::encode(saved_session(0, "Not this song")));
-    {
-        Boot boot{storage};
-        TEST_ASSERT_FALSE(boot.app.view().playing_strip.has_value());
-    }
-    storage.write("SESSION", core::encode(saved_session(0, "Harbor Lights")));
-    Boot boot{storage};
-    TEST_ASSERT_TRUE(boot.app.view().playing_strip.has_value());
-    assert_text("Harbor Lights", *boot.app.view().playing_strip);
-}
-
-void the_queue_remembers_its_list_after_a_restart()
-{
-    Rig rig;
-    play_first_song(rig);
-    rig.press(Key::Power, Press::Long);
-    Boot boot{rig.storage};
-    boot.app.handle({Key::Up, Press::Short});
-    boot.app.handle({Key::Center, Press::Short});
-    boot.app.handle({Key::Context, Press::Short});
-    for (int i = 0; i < 3; ++i) {
-        boot.app.handle({Key::Down, Press::Short});
-    }
-    boot.app.handle({Key::Center, Press::Short});
-    const core::View view = boot.app.view();
-    assert_text("Queue", view.title);
-    TEST_ASSERT_TRUE(view.rows.size() > 1);
-    assert_text("Next from Songs", view.rows[1].title);
 }
 
 
@@ -1151,6 +1217,20 @@ void a_newly_found_device_offers_to_pair_not_to_forget()
     assert_text("Repeat", view.rows[1].title);
 }
 
+void two_views_are_equal_until_something_on_the_screen_changes()
+{
+    Rig rig;
+    const core::View menu = rig.view();
+    rig.pass(250);
+    TEST_ASSERT_TRUE(menu == rig.view());
+    rig.press(Key::Down);
+    TEST_ASSERT_FALSE(menu == rig.view());
+    rig.press(Key::Up);
+    TEST_ASSERT_TRUE(menu == rig.view());
+    rig.app.set_battery(50);
+    TEST_ASSERT_FALSE(menu == rig.view());
+}
+
 }
 
 int main()
@@ -1162,17 +1242,25 @@ int main()
     RUN_TEST(starting_a_song_plays_it_and_the_main_menu_gains_the_strip);
     RUN_TEST(without_a_card_or_library_center_checks_again);
     RUN_TEST(the_screen_goes_off_after_30_s_and_power_wakes_it);
+    RUN_TEST(the_backlight_is_off_whenever_the_screen_is);
     RUN_TEST(with_the_screen_off_volume_keys_still_work_and_holding_them_skips);
-    RUN_TEST(powering_off_saves_the_place_and_the_next_start_waits_paused_on_the_main_menu);
+    RUN_TEST(the_next_start_keeps_volume_and_repeat_but_has_nothing_playing);
+    RUN_TEST(a_burst_of_volume_changes_is_written_once_after_it_settles);
+    RUN_TEST(a_failed_write_is_tried_again_after_the_next_settle_time);
+    RUN_TEST(nothing_is_written_when_nothing_changed);
+    RUN_TEST(without_a_card_the_saved_volume_is_left_alone);
+    RUN_TEST(saved_values_out_of_range_are_held_within_it);
     RUN_TEST(an_artist_page_offers_all_songs_then_the_albums);
     RUN_TEST(center_in_an_album_plays_from_that_track_and_the_album_follows);
     RUN_TEST(an_empty_playlist_says_so);
     RUN_TEST(letter_jump_moves_over_the_grid_and_center_jumps_to_the_first_name);
     RUN_TEST(holding_down_scrolls_fast_with_a_letter_bubble_until_release);
+    RUN_TEST(a_held_down_key_keeps_scrolling_while_the_volume_is_tapped_and_held);
     RUN_TEST(right_opens_the_details_of_the_row);
     RUN_TEST(holding_right_seeks_forward_then_faster_and_release_plays_from_there);
     RUN_TEST(now_playing_shows_the_mode_only_when_repeat_is_not_off);
     RUN_TEST(up_and_down_on_now_playing_show_the_volume_bar_for_a_moment);
+    RUN_TEST(a_volume_change_from_the_headphones_shows_the_volume_bar_for_a_moment);
     RUN_TEST(losing_the_headphones_pauses_with_a_toast_and_play_is_refused_until_they_return);
     RUN_TEST(low_battery_warns_once_at_10_and_once_at_5);
     RUN_TEST(the_sleep_timer_ending_pauses_with_a_toast_then_powers_off);
@@ -1183,7 +1271,7 @@ int main()
     RUN_TEST(the_queue_lists_the_song_then_hand_queued_songs_then_the_rest_of_the_list);
     RUN_TEST(clearing_the_queue_asks_first_and_leaves_nothing_next);
     RUN_TEST(settings_lists_bluetooth_first_and_shows_each_value);
-    RUN_TEST(brightness_follows_the_focus_center_keeps_it_and_back_restores_it);
+    RUN_TEST(brightness_changes_only_when_a_value_is_chosen);
     RUN_TEST(screen_off_never_keeps_the_screen_on_and_is_remembered);
     RUN_TEST(a_setting_can_be_reset_to_its_default_from_its_menu);
     RUN_TEST(library_and_about_are_read_only_details);
@@ -1197,18 +1285,14 @@ int main()
     RUN_TEST(artists_and_genres_show_their_mosaic_in_lists_and_on_their_page);
     RUN_TEST(the_header_shows_the_headphones_before_and_without_a_card);
     RUN_TEST(adding_to_the_queue_without_headphones_and_nothing_playing_is_refused);
-    RUN_TEST(leaving_brightness_for_the_main_menu_keeps_the_saved_value);
     RUN_TEST(removing_the_last_queued_song_keeps_the_focus_on_a_real_row);
     RUN_TEST(a_song_ending_keeps_the_queue_focus_on_a_real_row);
     RUN_TEST(removing_from_the_queue_removes_the_song_the_menu_was_opened_on);
-    RUN_TEST(powering_off_without_a_card_keeps_the_place_saved_before);
-    RUN_TEST(a_session_with_an_impossible_repeat_is_not_read);
-    RUN_TEST(a_session_from_another_library_is_not_restored);
-    RUN_TEST(the_queue_remembers_its_list_after_a_restart);
     RUN_TEST(adding_an_album_with_nothing_playing_names_it_in_the_queue);
     RUN_TEST(holding_down_moves_through_menus_that_are_not_lists);
     RUN_TEST(with_no_paired_devices_the_bluetooth_focus_stays_on_a_row);
     RUN_TEST(going_home_stops_a_scan_and_cancels_a_connection);
     RUN_TEST(a_newly_found_device_offers_to_pair_not_to_forget);
+    RUN_TEST(two_views_are_equal_until_something_on_the_screen_changes);
     return UNITY_END();
 }

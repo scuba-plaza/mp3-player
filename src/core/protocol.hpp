@@ -51,6 +51,20 @@ struct Edge {
     return line;
 }
 
+inline constexpr char remote_start = '\x01';
+
+[[nodiscard]] inline std::string to_remote(Edge edge)
+{
+    return remote_start + to_line(edge);
+}
+
+inline constexpr std::string_view keep_alive_line = ".";
+
+[[nodiscard]] inline std::string to_keep_alive()
+{
+    return std::string{remote_start} + std::string{keep_alive_line} + '\n';
+}
+
 [[nodiscard]] constexpr std::string_view trim_line_end(std::string_view line)
 {
     if (line.ends_with('\n')) {

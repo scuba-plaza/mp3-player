@@ -122,30 +122,6 @@ void sleep_at_end_of_song_pauses_on_the_next_song()
     TEST_ASSERT_EQUAL_UINT32(0, rig.player.position_ms());
 }
 
-void power_off_saves_the_song_and_position_and_restores_them_paused()
-{
-    Rig before;
-    before.player.start({10, 11, 12}, 0);
-    before.player.queue().add_to_queue(30);
-    before.player.queue().set_repeat(core::Repeat::All);
-    before.player.set_volume(35);
-    before.run(42'000);
-    const core::Session session = before.player.save();
-
-    Rig after;
-    after.player.restore(session);
-    TEST_ASSERT_TRUE(after.player.state() == PlayState::Paused);
-    TEST_ASSERT_TRUE(after.audio.track() == TrackId{10});
-    TEST_ASSERT_EQUAL_UINT32(42'000, after.player.position_ms());
-    TEST_ASSERT_EQUAL_UINT8(35, after.audio.volume());
-    TEST_ASSERT_TRUE(after.player.queue().repeat() == core::Repeat::All);
-    TEST_ASSERT_EQUAL_size_t(3, after.player.queue().upcoming().size());
-    TEST_ASSERT_TRUE(after.player.queue().upcoming()[0].by_hand);
-    after.player.toggle();
-    after.run(song_ms);
-    TEST_ASSERT_TRUE(after.audio.track() == TrackId{30});
-}
-
 void volume_moves_in_5_percent_steps_within_0_and_100()
 {
     Rig rig;
@@ -186,7 +162,6 @@ int main()
     RUN_TEST(losing_the_headphones_pauses_and_center_plays_only_once_connected);
     RUN_TEST(sleep_timer_pauses_after_the_time_and_reports_it_once);
     RUN_TEST(sleep_at_end_of_song_pauses_on_the_next_song);
-    RUN_TEST(power_off_saves_the_song_and_position_and_restores_them_paused);
     RUN_TEST(volume_moves_in_5_percent_steps_within_0_and_100);
     RUN_TEST(seeking_moves_the_position_and_stays_within_the_song);
     return UNITY_END();

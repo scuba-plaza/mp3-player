@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -16,7 +17,12 @@ class MemoryStorage final : public Storage {
 public:
     bool write(std::string_view name, std::span<const std::uint8_t> data) override
     {
+        ++attempts_;
+        if (failing_) {
+            return false;
+        }
         files_[std::string{name}] = {data.begin(), data.end()};
+        ++writes_;
         return true;
     }
 
@@ -29,8 +35,26 @@ public:
         return found->second;
     }
 
+    [[nodiscard]] std::size_t writes() const
+    {
+        return writes_;
+    }
+
+    [[nodiscard]] std::size_t attempts() const
+    {
+        return attempts_;
+    }
+
+    void fail_writes(bool failing)
+    {
+        failing_ = failing;
+    }
+
 private:
     std::map<std::string, std::vector<std::uint8_t>> files_;
+    std::size_t writes_ = 0;
+    std::size_t attempts_ = 0;
+    bool failing_ = false;
 };
 
 }

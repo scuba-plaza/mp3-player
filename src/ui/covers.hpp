@@ -26,6 +26,7 @@ public:
 
     const lv_image_dsc_t* cover(std::uint16_t size, std::uint16_t index);
     const lv_image_dsc_t* mosaic(core::Mosaic mosaic);
+    void keep(const lv_image_dsc_t* image);
 
 private:
     struct Entry {

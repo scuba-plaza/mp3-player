@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+          files="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+          if printf '%s\n' "$files" | grep -qvE '^(docs/|.*\.md$)'; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    name: Host tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          platform: native
+
+      - run: pio test -e test -e test_ui
+
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.setup.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.platformio
+          key: ${{ steps.setup.outputs.cache-key }}
+
+  build:
+    name: Build ${{ matrix.env }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: wrover
+            platform: esp32
+            esp-idf: "true"
+            primary: true
+          - env: wrover_debug
+            platform: esp32
+            esp-idf: "true"
+          - env: wrover_display
+            platform: esp32
+          - env: wrover_sd
+            platform: esp32
+          - env: simulator remote
+            platform: native
+            sdl: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          platform: ${{ matrix.platform }}
+          sdl: ${{ matrix.sdl || 'false' }}
+          esp-idf: ${{ matrix.esp-idf || 'false' }}
+
+      - env:
+          ENVS: ${{ matrix.env }}
+        run: |
+          args=()
+          for name in $ENVS; do
+              args+=(-e "$name")
+          done
+          pio run "${args[@]}"
+
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && matrix.primary == true && steps.setup.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.platformio
+          key: ${{ steps.setup.outputs.cache-key }}
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ matrix.primary == true }}
+        with:
+          name: firmware
+          path: |
+            .pio/build/wrover/firmware.bin
+            .pio/build/wrover/firmware.elf
+          retention-days: 7
+          if-no-files-found: error
+
+  ci:
+    name: CI
+    needs: [changes, test, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          TEST: ${{ needs.test.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes: $CHANGES, code: $CODE, test: $TEST, build: $BUILD"
+          if [ "$CHANGES" != "success" ]; then
+              exit 1
+          fi
+          if [ "$CODE" = "true" ]; then
+              expected=success
+          elif [ "$CODE" = "false" ]; then
+              expected=skipped
+          else
+              exit 1
+          fi
+          if [ "$TEST" != "$expected" ] || [ "$BUILD" != "$expected" ]; then
+              exit 1
+          fi
