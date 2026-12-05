@@ -23,6 +23,8 @@ public:
     static constexpr std::uint32_t hold_ms = 1000;
     static constexpr std::uint32_t escape_ms = 50;
     static constexpr std::uint32_t remote_timeout_ms = 1500;
+    static constexpr std::uint32_t repeat_wait_ms = 700;
+    static constexpr std::uint32_t repeat_gap_ms = 250;
 
     void feed(std::uint8_t byte, std::uint32_t now_ms)
     {
@@ -81,6 +83,7 @@ public:
             start(Key::Back, tap_ms, now_ms);
         }
         release_silent_remote(now_ms);
+        settle_power(now_ms);
         std::vector<TimedEdge> due;
         std::vector<TimedEdge> later;
         for (const TimedEdge& pending : pending_) {
@@ -122,6 +125,37 @@ private:
         }
         else if (line_.size() >= longest_line) {
             state_ = State::Idle;
+        }
+    }
+
+    void power_byte(std::uint32_t now_ms)
+    {
+        settle_power(now_ms);
+        if (power_held_) {
+            power_last_ms_ = now_ms;
+        }
+        else if (power_first_ms_) {
+            power_first_ms_.reset();
+            power_held_ = true;
+            power_last_ms_ = now_ms;
+            pending_.push_back({{Key::Power, true}, now_ms});
+        }
+        else {
+            power_first_ms_ = now_ms;
+        }
+    }
+
+    void settle_power(std::uint32_t now_ms)
+    {
+        if (power_first_ms_ && now_ms - *power_first_ms_ >= repeat_wait_ms) {
+            const std::uint32_t at_ms = *power_first_ms_ + repeat_wait_ms;
+            power_first_ms_.reset();
+            pending_.push_back({{Key::Power, true}, at_ms});
+            pending_.push_back({{Key::Power, false}, at_ms + tap_ms});
+        }
+        if (power_held_ && now_ms - power_last_ms_ >= repeat_gap_ms) {
+            power_held_ = false;
+            pending_.push_back({{Key::Power, false}, power_last_ms_ + repeat_gap_ms});
         }
     }
 
@@ -204,7 +238,7 @@ private:
             start(Key::VolumeDown, tap_ms, now_ms);
             break;
         case 'p':
-            start(Key::Power, tap_ms, now_ms);
+            power_byte(now_ms);
             break;
         case 'P':
             start(Key::Power, hold_ms, now_ms);
@@ -219,6 +253,9 @@ private:
     std::string line_;
     std::uint32_t escape_at_ms_ = 0;
     std::uint32_t remote_seen_ms_ = 0;
+    std::optional<std::uint32_t> power_first_ms_;
+    bool power_held_ = false;
+    std::uint32_t power_last_ms_ = 0;
     std::array<bool, all_keys.size()> remote_held_{};
     std::vector<TimedEdge> pending_;
 };

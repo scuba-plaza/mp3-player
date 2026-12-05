@@ -102,7 +102,10 @@ Keys over USB serial
 
 A typed key is pressed and let go on its own, 80 ms later, or after a second
 for a held one, and keys cannot be held together; the remote window below can.
-Caps Lock turns p and c into holds. Opening the port can reset the board, so
+Caps Lock turns p and c into holds. Holding p itself also works: the terminal
+repeats it, and a repeat within 0.7 s turns it into one held Power that lasts
+as long as the repeats come. A single p therefore acts 0.7 s late, because
+until then it could still be the start of a hold; the other keys act at once. Opening the port can reset the board, so
 wait for it to start before typing, and wake a dark screen with p.
 
 
