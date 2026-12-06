@@ -1,6 +1,7 @@
 # One line per screen of the design: a name, then steps. Steps are key names
-# from the serial protocol (a short press), long:KEY, hold:KEY:ms, press:KEY
-# (held while the picture is taken), wait:ms, battery:N and headphones:off.
+# (UP, DOWN, LEFT, RIGHT, CENTER, BACK, CONTEXT, VOLUP, VOLDOWN, POWER) for a
+# short press, long:KEY, hold:KEY:ms, press:KEY (held while the picture is
+# taken), wait:ms, battery:N and headphones:off.
 # card=PATH reads another card; noload takes the picture before the card is read.
 S01 noload
 S02 card=fixtures/no-card

@@ -1,0 +1,51 @@
+--- a/host/bluedroid/bta/av/bta_av_aact.c
++++ b/host/bluedroid/bta/av/bta_av_aact.c
+@@ -62,6 +62,8 @@
+ #define BTA_AV_RECONFIG_RETRY       6
+ #endif
+ 
++#define BTA_AV_COLL_GETCAP_REFUSED  0x04
++
+ /* avdt_handle to send abort command for AVDTP BQB test */
+ #if A2D_SRC_BQB_INCLUDED
+ static uint8_t s_avdt_bqb_handle;
+@@ -386,9 +388,13 @@
+             } else {
+                 p_req = AVDT_GetCapReq;
+             }
+-            (*p_req)(p_scb->peer_addr,
+-                     p_scb->sep_info[i].seid,
+-                     p_scb->p_cap, bta_av_dt_cback[p_scb->hdi]);
++            if ((*p_req)(p_scb->peer_addr,
++                         p_scb->sep_info[i].seid,
++                         p_scb->p_cap, bta_av_dt_cback[p_scb->hdi]) == AVDT_BUSY) {
++                p_scb->coll_mask |= BTA_AV_COLL_GETCAP_REFUSED;
++            } else {
++                p_scb->coll_mask &= ~BTA_AV_COLL_GETCAP_REFUSED;
++            }
+             sent_cmd = TRUE;
+             break;
+         }
+@@ -1362,6 +1368,10 @@
+                 p_scb->uuid_int = p_scb->open_api.uuid;
+             }
+             bta_av_next_getcap(p_scb, p_data);
++            if (p_scb->coll_mask & BTA_AV_COLL_GETCAP_REFUSED) {
++                p_scb->p_cos->disc_res(p_scb->hndl, num, num, 0, p_scb->peer_addr,
++                                       UUID_SERVCLASS_AUDIO_SOURCE);
++            }
+         }
+     }
+ }
+@@ -1748,6 +1758,11 @@
+     UINT8       old_wait = p_scb->wait;
+     BOOLEAN     getcap_done = FALSE;
+ 
++    if (p_scb->coll_mask & BTA_AV_COLL_GETCAP_REFUSED) {
++        bta_av_next_getcap(p_scb, p_data);
++        return;
++    }
++
+     APPL_TRACE_DEBUG("bta_av_save_caps num_seps:%d sep_info_idx:%d wait:x%x",
+                      p_scb->num_seps, p_scb->sep_info_idx, p_scb->wait);
+     memcpy(&cfg, p_scb->p_cap, sizeof(tAVDT_CFG));

@@ -61,6 +61,8 @@ struct Tinted {
     Color now_playing;
     Color secondary;
     Color progress_track;
+
+    friend constexpr bool operator==(const Tinted&, const Tinted&) = default;
 };
 
 [[nodiscard]] inline Tinted tinted(Color tint)
