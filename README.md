@@ -108,6 +108,15 @@ as long as the repeats come. A single p therefore acts 0.7 s late, because
 until then it could still be the start of a hold; the other keys act at once. Opening the port can reset the board, so
 wait for it to start before typing, and wake a dark screen with p.
 
+The board's USB-serial chip (CP2102) can get stuck repeating one block of what
+arrived while no program had the port open, which fills the terminal with
+junk. So `pio device monitor` resets the chip before it opens the port
+(monitor/filter_reset_usb_serial.py). This does not restart the board, but
+what it printed before the monitor opened is not shown; press EN to see a
+start from the beginning. The reset needs write access to the USB device,
+which PlatformIO's udev rules give. The remote window below does not reset the
+chip: if it fills with junk, close it and run `pio device monitor` once.
+
 
 Music and headphones
 --------------------
@@ -240,6 +249,7 @@ Layout
                        player builds
     patches/           fixes applied to that library
     debug_guard.py     fails a release build that read a debug file
+    monitor/           resets the USB-serial chip for pio device monitor
     flake.nix          development shell
     .envrc             loads the development shell through direnv
     src/core/          keys, protocol, library reader, queue, player, menus

@@ -1,3 +1,4 @@
 .pio/
 .direnv/
 .idea/
+__pycache__/
