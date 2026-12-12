@@ -23,8 +23,12 @@ The boards were drawn with example data: 213 songs, 41 artists, 64 albums,
 12 genres, 7 playlists, Aria Buds 2 as the connected headphones, Latin and
 Arabic titles. Treat all names and numbers as placeholders.
 
-I checked the code by reading it. I did not build the simulator for this
-file, and I did not review the artifact's simulator pictures.
+I checked the code by reading it and looked at the design pictures and a
+sample of the simulator pictures on the boards. I did not build the simulator
+for this file. The simulator pictures on the boards were taken before commit
+cea0c3d: they still show the key hints, so they are older than the code and
+cannot be used to say what the code draws today. They show none of the
+glyphs below either.
 
 
 Board and code differences
@@ -41,31 +45,47 @@ Outdated: the code is right.
    not bring the hints back. Issue #2 asks for designs that carry the
    meaning without text.
 
-Design the code does not have yet. The boards are the owner's earlier
-intent; ask before treating them as settled.
+Design the code does not have yet. These appear only on the design side of
+the boards. The simulator side never drew them, and no commit, branch or
+asset in the repository has them. The owner's earlier intent; ask before
+treating it as settled.
 
-2. Glyph on Message screens. S01, S02, S03, S08, S18, S33, S66 and S67 show
-   a 24 px outline glyph above the heading (music note, SD card, power,
-   queue, Bluetooth), with heading and body left-aligned at the edge margin.
-   The code draws heading and body only, centred (empty_state).
-3. Glyph tiles. Where an item has no cover the boards put a tinted tile with
-   a glyph in it: a music note for a genre (S12, S16, S24, S41), a list
-   glyph for "All songs" (S14, S18) and for Songs and Playlists in the
-   context menu (S45, S47), a record for Albums (S46), a sun for Brightness
-   (S48), a Bluetooth symbol for a device (S49, S50, S57), a repeat glyph
-   (S51), a moon (S52), a sort glyph (S53 to S56), a queue glyph (S58). The
-   code draws a plain neutral tile or the cover mosaic and has no glyph
-   set beyond the LV_SYMBOL_* characters in lv_font_montserrat_12.
-4. Toast glyph. Toasts on the boards start with a small glyph (queue-add
-   S34, Bluetooth S35 and S68, power S36, moon S37). The code toast is text
-   only.
-5. Bluetooth list. Each device row has a Bluetooth glyph on the left and the
-   scan row has a plus (S64, S65). The code uses the Cover row look with a
-   neutral tile for every row, and the scan row has no plus.
-6. Now playing mode and seek. The boards show the repeat mode as a glyph at
-   the right of the state line (S27) and a double-arrow glyph for seeking
-   (S30). The code writes the words "Repeat 1", "Repeat all" or "Shuffle"
-   there, and uses LV_SYMBOL_NEXT with the word "Seeking".
+Glyphs the code does draw, all from lv_font_montserrat_12 as LV_SYMBOL_*:
+Bluetooth (status header), play, pause and next (Now playing state line, the
+"Now playing" strip on the main menu), chevron (Menu rows), speaker (volume
+panel). There is no other icon font, glyph asset or image in src/ui.
+
+Glyphs on the boards that the code does not have:
+
+2. Message screens: a 24 px outline glyph above the heading, with heading and
+   body left-aligned at the edge margin instead of centred. Music note on
+   S01, S03 and S18, SD card on S02, power on S08, queue list on S33,
+   Bluetooth on S66 and S67. The code draws heading and body only, centred
+   (empty_state).
+3. Tile glyphs, drawn on a tinted tile where an item has no cover:
+   - music note for a genre: S12, S16, S24, S41
+   - list lines for "All songs": S14, S18; for the Songs and Playlists
+     context menus: S45, S47
+   - record for Albums: S46
+   - sun for Brightness: S48
+   - Bluetooth symbol for a device: S49, S50, S57
+   - repeat arrows: S51
+   - moon for Sleep timer: S52
+   - sort arrows: S53, S54, S55, S56
+   - queue list: S58
+   The code draws a plain neutral tile or the cover mosaic there.
+4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and
+   S68, power on S36, moon on S37. The code toast is text only.
+5. Bluetooth list S64, S65: a Bluetooth glyph on every device row and a plus
+   on "Scan for new devices". The code uses the Cover row look with a
+   neutral tile on every row.
+6. Now playing: a repeat glyph on the state line for the repeat mode (S27)
+   where the code writes "Repeat 1", "Repeat all" or "Shuffle"; a
+   double-arrow glyph for seeking (S30) where the code uses LV_SYMBOL_NEXT.
+   Play, pause and volume glyphs on the boards are the ones the code has.
+
+Other differences that are not glyphs:
+
 7. Starting. S01 shows a progress bar and "Reading 213 songs from the card".
    The code shows "Reading songs from the card" and no bar.
 8. Powering off. S08 says "Your place in <song> is saved." The code body is
@@ -74,6 +94,7 @@ intent; ask before treating them as settled.
    lists Version and Battery. S62 Library lists Updated as a date; the code
    has no such row. Card size, free space and update date are not read by
    the firmware today.
+
 Everything else on the boards matches the code in structure, text and order:
 main menu, lists, pages, details rows, queue, the letter grid and its footer,
 now playing, volume panel, context menus and their rows, choice pages,

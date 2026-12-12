@@ -391,9 +391,12 @@ answer in a change; ask.
 - Screens without a key-hint-free design: no memory card, no library found,
   could not connect, empty queue (issue #2). Proposals must be shown before
   implementing.
-- The design boards show a glyph set (message icons, tile glyphs, toast
-  glyphs, repeat and seek glyphs) that the code does not have. See
-  docs/design/SCREENS.md. Whether to build it, and from what, is undecided.
+- The design side of the boards shows glyphs (message screens, tile glyphs,
+  toast glyphs, Bluetooth list, repeat and seek) that the code does not draw
+  and that the simulator pictures on the boards never showed. The only icons
+  in the code are LV_SYMBOL_* from lv_font_montserrat_12. The screens are
+  named in docs/design/SCREENS.md. Whether to build them, and from what
+  font or asset, is undecided.
 - Page layouts (details, album, artist, genre, playlist) have no
   "n / total" indicator; only top-level lists and the queue do.
 - Many pixel positions are literals in scene.cpp and components.cpp (for
