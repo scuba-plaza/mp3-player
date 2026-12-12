@@ -1,0 +1,478 @@
+[
+  {
+    "id": "S01",
+    "name": "Starting",
+    "board": "start",
+    "layout": "Message",
+    "keys": "noload"
+  },
+  {
+    "id": "S02",
+    "name": "No memory card",
+    "board": "start",
+    "layout": "Message",
+    "keys": "card=fixtures/no-card"
+  },
+  {
+    "id": "S03",
+    "name": "No library found",
+    "board": "start",
+    "layout": "Message",
+    "keys": "card=scenarios"
+  },
+  {
+    "id": "S04",
+    "name": "Main menu",
+    "board": "start",
+    "layout": "MainMenu",
+    "keys": "CENTER CENTER wait:1000 long:BACK"
+  },
+  {
+    "id": "S05",
+    "name": "Main menu, strip in focus",
+    "board": "start",
+    "layout": "MainMenu",
+    "keys": "CENTER CENTER wait:1000 long:BACK UP"
+  },
+  {
+    "id": "S06",
+    "name": "Main menu, nothing playing",
+    "board": "start",
+    "layout": "MainMenu",
+    "keys": ""
+  },
+  {
+    "id": "S07",
+    "name": "Screen off",
+    "board": "start",
+    "layout": "Off",
+    "keys": "wait:31000"
+  },
+  {
+    "id": "S08",
+    "name": "Powering off",
+    "board": "start",
+    "layout": "Message",
+    "keys": "long:POWER"
+  },
+  {
+    "id": "S09",
+    "name": "Songs",
+    "board": "library",
+    "layout": "List",
+    "keys": "card=fixtures/arabic-card CENTER DOWN DOWN"
+  },
+  {
+    "id": "S10",
+    "name": "Artists",
+    "board": "library",
+    "layout": "List",
+    "keys": "DOWN CENTER"
+  },
+  {
+    "id": "S11",
+    "name": "Albums",
+    "board": "library",
+    "layout": "List",
+    "keys": "DOWN DOWN CENTER"
+  },
+  {
+    "id": "S12",
+    "name": "Genres",
+    "board": "library",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S13",
+    "name": "Playlists",
+    "board": "library",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S14",
+    "name": "Artist",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN CENTER DOWN DOWN CENTER"
+  },
+  {
+    "id": "S15",
+    "name": "Album",
+    "board": "library",
+    "layout": "Page",
+    "keys": "card=fixtures/arabic-card DOWN DOWN CENTER CENTER"
+  },
+  {
+    "id": "S16",
+    "name": "Genre",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN DOWN CENTER CENTER"
+  },
+  {
+    "id": "S17",
+    "name": "Playlist",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN DOWN DOWN CENTER CENTER"
+  },
+  {
+    "id": "S18",
+    "name": "Playlist with no songs",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN DOWN DOWN CENTER DOWN DOWN CENTER"
+  },
+  {
+    "id": "S19",
+    "name": "Letter jump",
+    "board": "library",
+    "layout": "LetterJump",
+    "keys": "CENTER LEFT"
+  },
+  {
+    "id": "S20",
+    "name": "Fast scroll",
+    "board": "library",
+    "layout": "List",
+    "keys": "CENTER press:DOWN wait:1500"
+  },
+  {
+    "id": "S21",
+    "name": "Song details",
+    "board": "library",
+    "layout": "Page",
+    "keys": "CENTER DOWN RIGHT"
+  },
+  {
+    "id": "S22",
+    "name": "Album details",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN CENTER RIGHT"
+  },
+  {
+    "id": "S23",
+    "name": "Artist details",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN CENTER RIGHT"
+  },
+  {
+    "id": "S24",
+    "name": "Genre details",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN DOWN CENTER RIGHT"
+  },
+  {
+    "id": "S25",
+    "name": "Playlist details",
+    "board": "library",
+    "layout": "Page",
+    "keys": "DOWN DOWN DOWN DOWN CENTER RIGHT"
+  },
+  {
+    "id": "S26",
+    "name": "Now playing",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN CENTER wait:12000"
+  },
+  {
+    "id": "S27",
+    "name": "Now playing, Latin song with Repeat all",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER DOWN CENTER wait:20000 CONTEXT UP UP CENTER DOWN DOWN CENTER"
+  },
+  {
+    "id": "S28",
+    "name": "Now playing, long title",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "card=fixtures/arabic-card CENTER CENTER wait:5000"
+  },
+  {
+    "id": "S29",
+    "name": "Now playing, paused",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER wait:25000 CENTER"
+  },
+  {
+    "id": "S30",
+    "name": "Now playing, seeking",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER wait:30000 press:RIGHT wait:1500"
+  },
+  {
+    "id": "S31",
+    "name": "Volume",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER wait:5000 VOLDOWN VOLDOWN VOLDOWN VOLDOWN VOLDOWN VOLDOWN VOLDOWN"
+  },
+  {
+    "id": "S32",
+    "name": "Queue",
+    "board": "playing",
+    "layout": "List",
+    "keys": "CENTER CENTER BACK DOWN DOWN CONTEXT DOWN CENTER DOWN CONTEXT DOWN CENTER long:BACK UP CENTER CONTEXT DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S33",
+    "name": "Queue, nothing after this song",
+    "board": "playing",
+    "layout": "List",
+    "keys": "DOWN DOWN CENTER CENTER DOWN CENTER CONTEXT DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S34",
+    "name": "Toast: added to queue",
+    "board": "playing",
+    "layout": "List",
+    "keys": "CENTER CENTER BACK DOWN DOWN CONTEXT DOWN CENTER"
+  },
+  {
+    "id": "S35",
+    "name": "Headphones disconnected",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER wait:20000 headphones:off"
+  },
+  {
+    "id": "S36",
+    "name": "Low battery",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER wait:20000 battery:9"
+  },
+  {
+    "id": "S37",
+    "name": "Sleep timer ended",
+    "board": "playing",
+    "layout": "NowPlaying",
+    "keys": "CENTER CENTER CONTEXT UP CENTER DOWN CENTER wait:900100"
+  },
+  {
+    "id": "S38",
+    "name": "Menu for a song",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CENTER DOWN DOWN CONTEXT"
+  },
+  {
+    "id": "S39",
+    "name": "Menu for an album",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN CENTER CONTEXT"
+  },
+  {
+    "id": "S40",
+    "name": "Menu for an artist",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN CENTER DOWN DOWN CONTEXT"
+  },
+  {
+    "id": "S41",
+    "name": "Menu for a genre",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN CENTER CONTEXT"
+  },
+  {
+    "id": "S42",
+    "name": "Menu for a playlist",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN CENTER CONTEXT"
+  },
+  {
+    "id": "S43",
+    "name": "Menu for the playing song",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CENTER CENTER wait:20000 CONTEXT"
+  },
+  {
+    "id": "S44",
+    "name": "Menu for a queued song",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CENTER CENTER BACK DOWN DOWN CONTEXT DOWN CENTER DOWN CONTEXT DOWN CENTER long:BACK UP CENTER CONTEXT DOWN DOWN DOWN CENTER DOWN CONTEXT"
+  },
+  {
+    "id": "S45",
+    "name": "Menu for the Songs row",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CONTEXT"
+  },
+  {
+    "id": "S46",
+    "name": "Menu for Albums, Artists or Genres",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN CONTEXT"
+  },
+  {
+    "id": "S47",
+    "name": "Menu for Playlists",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN CONTEXT"
+  },
+  {
+    "id": "S48",
+    "name": "Menu for a setting",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER DOWN CONTEXT"
+  },
+  {
+    "id": "S49",
+    "name": "Menu for a paired device",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN CONTEXT"
+  },
+  {
+    "id": "S50",
+    "name": "Menu for the connected device",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER CONTEXT"
+  },
+  {
+    "id": "S51",
+    "name": "Repeat",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CONTEXT UP UP CENTER"
+  },
+  {
+    "id": "S52",
+    "name": "Sleep timer",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CONTEXT UP CENTER"
+  },
+  {
+    "id": "S53",
+    "name": "Sort songs",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CONTEXT CENTER"
+  },
+  {
+    "id": "S54",
+    "name": "Sort albums",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN CONTEXT CENTER"
+  },
+  {
+    "id": "S55",
+    "name": "Sort artists",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN CONTEXT CENTER"
+  },
+  {
+    "id": "S56",
+    "name": "Sort genres",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN CONTEXT CENTER"
+  },
+  {
+    "id": "S57",
+    "name": "Forget device?",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN CONTEXT DOWN CENTER"
+  },
+  {
+    "id": "S58",
+    "name": "Clear queue?",
+    "board": "menus",
+    "layout": "MenuPage",
+    "keys": "CENTER CENTER BACK DOWN DOWN CONTEXT DOWN CENTER DOWN CONTEXT DOWN CENTER long:BACK UP CENTER CONTEXT DOWN DOWN DOWN CENTER DOWN CONTEXT DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S59",
+    "name": "Settings",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S60",
+    "name": "Brightness",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER DOWN CENTER"
+  },
+  {
+    "id": "S61",
+    "name": "Screen off",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER DOWN DOWN CENTER"
+  },
+  {
+    "id": "S62",
+    "name": "Library",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S63",
+    "name": "About",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER DOWN DOWN DOWN DOWN CENTER"
+  },
+  {
+    "id": "S64",
+    "name": "Bluetooth",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN"
+  },
+  {
+    "id": "S65",
+    "name": "Bluetooth, scanning",
+    "board": "settings",
+    "layout": "List",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN DOWN DOWN CENTER wait:1200"
+  },
+  {
+    "id": "S66",
+    "name": "Connecting",
+    "board": "settings",
+    "layout": "Message",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN CENTER wait:500"
+  },
+  {
+    "id": "S67",
+    "name": "Couldn't connect",
+    "board": "settings",
+    "layout": "Message",
+    "keys": "DOWN DOWN DOWN DOWN DOWN CENTER CENTER DOWN DOWN CENTER wait:15100"
+  },
+  {
+    "id": "S68",
+    "name": "No headphones: play refused",
+    "board": "playing",
+    "layout": "List",
+    "keys": "headphones:off CENTER CENTER"
+  }
+]

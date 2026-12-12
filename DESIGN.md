@@ -69,6 +69,16 @@ Consequences for any change:
   src/ui.
 
 
+Screen catalogue
+----------------
+
+docs/design/SCREENS.md lists the 68 designed screens (S01 to S68) with their
+contents, and where the original design boards differ from the code.
+docs/design/screens.json is the same list for tools: id, name, board, layout
+and key script. The key scripts are the lines of scenarios/screens.txt. When
+you add or change a screen, update both files and the scenario.
+
+
 Files
 -----
 
@@ -381,6 +391,9 @@ answer in a change; ask.
 - Screens without a key-hint-free design: no memory card, no library found,
   could not connect, empty queue (issue #2). Proposals must be shown before
   implementing.
+- The design boards show a glyph set (message icons, tile glyphs, toast
+  glyphs, repeat and seek glyphs) that the code does not have. See
+  docs/design/SCREENS.md. Whether to build it, and from what, is undecided.
 - Page layouts (details, album, artist, genre, playlist) have no
   "n / total" indicator; only top-level lists and the queue do.
 - Many pixel positions are literals in scene.cpp and components.cpp (for
