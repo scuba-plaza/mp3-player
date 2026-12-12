@@ -200,6 +200,7 @@ void covers_and_tints_come_from_the_card()
     TEST_ASSERT_TRUE(library->mosaic_pixels({core::Kind::Artist, 0}, pixels));
     TEST_ASSERT_TRUE(library->mosaic_pixels({core::Kind::Genre, 0}, pixels));
     TEST_ASSERT_TRUE(library->mosaic_pixels({core::Kind::Playlist, 0}, pixels));
+    TEST_ASSERT_FALSE(library->mosaic_pixels({core::Kind::Genre, 99}, pixels));
     TEST_ASSERT_FALSE(library->mosaic_pixels({core::Kind::Album, 0}, pixels));
     TEST_ASSERT_FALSE(library->mosaic_pixels({core::Kind::Artist, 99}, pixels));
 }

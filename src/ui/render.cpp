@@ -39,6 +39,14 @@ std::int32_t place_row(Scene& scene, std::int32_t y, const core::View& view, std
     return height;
 }
 
+std::int32_t rows_end(const core::View& view, std::int32_t y)
+{
+    for (const RowView& row : view.rows) {
+        y += row.look == RowLook::Label ? theme::label_row : row_height(view.size);
+    }
+    return y;
+}
+
 void rows(Scene& scene, std::int32_t y, const core::View& view)
 {
     std::int32_t top = y;
@@ -69,7 +77,7 @@ void page(Scene& scene, const core::View& view)
         scene.place(Layer::Content, SubjectPart{*view.strip, view.tint});
     }
     if (view.empty) {
-        scene.place(Layer::Content, EmptyPart{below, view.empty->title, view.empty->body});
+        scene.place(Layer::Content, EmptyPart{below, view.empty->title, view.empty->body, view.empty->icon});
     }
     if (view.layout != core::Layout::MenuPage) {
         rows(scene, below, view);
@@ -108,7 +116,7 @@ void compose(Scene& scene, const core::View& view)
     switch (view.layout) {
     case core::Layout::Message:
         if (view.empty) {
-            scene.place(Layer::Content, EmptyPart{theme::list_top, view.empty->title, view.empty->body});
+            scene.place(Layer::Content, EmptyPart{theme::message_top, view.empty->title, view.empty->body, view.empty->icon});
         }
         break;
     case core::Layout::MainMenu: {
@@ -123,7 +131,7 @@ void compose(Scene& scene, const core::View& view)
     case core::Layout::List:
         scene.place(Layer::Content, TitlePart{view.title, view.position});
         if (view.empty) {
-            scene.place(Layer::Content, EmptyPart{theme::list_top, view.empty->title, view.empty->body});
+            scene.place(Layer::Content, EmptyPart{rows_end(view, theme::list_top), view.empty->title, view.empty->body, view.empty->icon});
         }
         rows(scene, theme::list_top, view);
         break;
@@ -148,7 +156,7 @@ void compose(Scene& scene, const core::View& view)
         scene.place(Layer::Volume, VolumePart{*view.volume, view.tint});
     }
     if (view.toast) {
-        scene.place(Layer::Toast, ToastPart{*view.toast});
+        scene.place(Layer::Toast, ToastPart{*view.toast, view.toast_icon});
     }
 }
 

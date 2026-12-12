@@ -22,17 +22,17 @@ void paint(lv_obj_t* parent, const TitlePart& part, Covers&)
 
 void paint(lv_obj_t* parent, const EmptyPart& part, Covers&)
 {
-    empty_state(parent, part.y, part.title, part.body);
+    empty_state(parent, part.y, part.title, part.body, part.icon);
 }
 
 void paint(lv_obj_t* parent, const SubjectPart& part, Covers& covers)
 {
-    subject_strip(parent, theme::strip_top, part.strip.title, part.strip.kind, part.tint, {part.strip.cover, part.strip.mosaic}, covers);
+    subject_strip(parent, theme::strip_top, part.strip.title, part.strip.kind, part.tint, {part.strip.cover, part.strip.mosaic, part.strip.icon}, covers);
 }
 
 void paint(lv_obj_t* parent, const PlayingStripPart& part, Covers& covers)
 {
-    main_menu_strip(parent, part.y, part.song, part.focused, part.tint, {part.cover, std::nullopt}, covers);
+    main_menu_strip(parent, part.y, part.song, part.focused, part.tint, {part.cover, std::nullopt, std::nullopt}, covers);
 }
 
 void paint(lv_obj_t* parent, const SeparatorPart& part, Covers&)
@@ -57,7 +57,7 @@ void paint(lv_obj_t* parent, const RowPart& part, Covers& covers)
 
 void paint(lv_obj_t* parent, const SongPart& part, Covers& covers)
 {
-    tile(parent, theme::edge, 38, theme::now_playing_cover, part.tint.surface, {part.cover, std::nullopt}, covers);
+    tile(parent, theme::edge, 38, theme::now_playing_cover, part.tint.surface, {part.cover, std::nullopt, std::nullopt}, covers);
     const std::int32_t side = 130;
     const std::int32_t side_width = theme::screen_width - side - theme::edge;
     lv_obj_t* artist = text(parent, part.artist, plex_17_medium, theme::ink);
@@ -85,14 +85,21 @@ void paint(lv_obj_t* parent, const SongPart& part, Covers& covers)
         lv_obj_set_pos(title, theme::edge, 152);
     }
     const lv_color_t state_color = color(part.tint.secondary);
-    const char* symbol = part.seeking ? LV_SYMBOL_NEXT : (part.state == "Playing" ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
-    lv_obj_t* icon = text(parent, symbol, lv_font_montserrat_12, state_color);
-    lv_obj_set_pos(icon, theme::edge, 206);
+    if (part.seeking) {
+        lv_obj_t* arrows = icon(parent, core::Icon::Seek, theme::state_icon, state_color);
+        lv_obj_set_pos(arrows, theme::edge, 205);
+    }
+    else {
+        lv_obj_t* symbol = text(parent, part.state == "Playing" ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, lv_font_montserrat_12, state_color);
+        lv_obj_set_pos(symbol, theme::edge, 206);
+    }
     lv_obj_t* state = text(parent, part.seeking ? std::string{"Seeking"} : part.state, plex_12, state_color);
     lv_obj_set_pos(state, theme::edge + 20, 205);
     if (!part.mode.empty()) {
+        lv_obj_t* repeat = icon(parent, core::Icon::Repeat, theme::state_icon, state_color);
+        lv_obj_set_pos(repeat, theme::screen_width - theme::edge - theme::state_icon, 205);
         lv_obj_t* mode = text(parent, part.mode, plex_12, state_color);
-        lv_obj_align(mode, LV_ALIGN_TOP_RIGHT, -theme::edge, 205);
+        lv_obj_align(mode, LV_ALIGN_TOP_RIGHT, -(theme::edge + theme::state_icon + 6), 205);
     }
 }
 
@@ -132,7 +139,7 @@ void paint(lv_obj_t* parent, const LetterFooterPart& part, Covers& covers)
     lv_obj_align(count, LV_ALIGN_TOP_RIGHT, -theme::edge, 196);
     std::int32_t y = 214;
     for (const RowView& row : part.preview_rows) {
-        tile(parent, theme::edge, y + 2, 22, std::nullopt, {row.cover, std::nullopt}, covers);
+        tile(parent, theme::edge, y + 2, 22, std::nullopt, {row.cover, std::nullopt, std::nullopt}, covers);
         lv_obj_t* name = text(parent, row.title, plex_16_medium, theme::ink);
         lv_obj_set_size(name, theme::screen_width - 2 * theme::edge - 30, text_height(plex_16_medium, row.title, 1));
         lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
@@ -153,7 +160,7 @@ void paint(lv_obj_t* parent, const VolumePart& part, Covers&)
 
 void paint(lv_obj_t* parent, const ToastPart& part, Covers&)
 {
-    toast(parent, part.message);
+    toast(parent, part.message, part.icon);
 }
 
 void collect_images(lv_obj_t* object, std::vector<const lv_image_dsc_t*>& images)

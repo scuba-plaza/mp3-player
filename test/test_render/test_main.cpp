@@ -13,14 +13,17 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/app.hpp"
+#include "core/icon.hpp"
 #include "core/library.hpp"
 #include "platform/fake_audio.hpp"
 #include "platform/fake_bluetooth.hpp"
 #include "platform/fake_clock.hpp"
 #include "platform/folder_card.hpp"
 #include "platform/memory_storage.hpp"
+#include "ui/components.hpp"
 #include "ui/covers.hpp"
 #include "ui/render.hpp"
 #include "ui/theme.hpp"
@@ -287,6 +290,351 @@ void drawing_playback_seeking_and_screen_off_matches_drawing_from_scratch()
     check();
 }
 
+struct Box {
+    std::int32_t x;
+    std::int32_t y;
+    std::int32_t w;
+    std::int32_t h;
+};
+
+std::size_t ink_in(const Panel& panel, Box box)
+{
+    const std::uint16_t ground = panel.pixels[0];
+    std::size_t count = 0;
+    for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
+        for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+            if (panel.pixels[static_cast<std::size_t>(y * width + x)] != ground) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+std::vector<std::uint16_t> picture_of(const Panel& panel, Box box)
+{
+    std::vector<std::uint16_t> out;
+    for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
+        for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+            out.push_back(panel.pixels[static_cast<std::size_t>(y * width + x)]);
+        }
+    }
+    return out;
+}
+
+void clear_to_ground()
+{
+    lv_obj_clean(live.screen());
+    lv_obj_set_style_bg_color(live.screen(), ui::theme::ground, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(live.screen(), LV_OPA_COVER, LV_PART_MAIN);
+    live.refresh();
+}
+
+void every_icon_draws_ink_inside_its_own_box_and_differs_from_the_others()
+{
+    constexpr Box box{100, 100, 24, 24};
+    std::vector<std::vector<std::uint16_t>> pictures;
+    for (std::uint8_t i = 0; i < core::icon_count; ++i) {
+        clear_to_ground();
+        lv_obj_t* glyph = ui::icon(live.screen(), static_cast<core::Icon>(i), box.w, ui::theme::ink);
+        lv_obj_set_pos(glyph, box.x, box.y);
+        live.refresh();
+        TEST_ASSERT_GREATER_THAN_size_t(25, ink_in(live, box));
+        TEST_ASSERT_EQUAL_size_t(ink_in(live, {0, 0, width, height}), ink_in(live, box));
+        for (const auto& other : pictures) {
+            TEST_ASSERT_TRUE(other != picture_of(live, box));
+        }
+        pictures.push_back(picture_of(live, box));
+    }
+}
+
+void a_message_puts_its_glyph_above_a_left_aligned_heading()
+{
+    clear_to_ground();
+    ui::Covers covers{[]() { return nullptr; }};
+    ui::Renderer renderer{live.screen(), covers};
+    core::View view;
+    view.layout = Layout::Message;
+    view.empty = core::Empty{"Loading library", "Reading songs from the card", core::Icon::Note};
+    renderer.render(view);
+    live.refresh();
+    TEST_ASSERT_GREATER_THAN_size_t(25, ink_in(live, {14, 98, 24, 24}));
+    TEST_ASSERT_EQUAL_size_t(0, ink_in(live, {60, 98, 160, 24}));
+    TEST_ASSERT_GREATER_THAN_size_t(10, ink_in(live, {14, 136, 20, 24}));
+    TEST_ASSERT_GREATER_THAN_size_t(10, ink_in(live, {14, 168, 20, 20}));
+}
+
+std::uint16_t pixel_of(core::Color color)
+{
+    return lv_color_to_u16(ui::theme::color(color));
+}
+
+std::uint16_t pixel_at(const Panel& panel, std::int32_t x, std::int32_t y)
+{
+    return panel.pixels[static_cast<std::size_t>(y * width + x)];
+}
+
+std::size_t other_than(const Panel& panel, Box box, std::uint16_t color)
+{
+    std::size_t count = 0;
+    for (std::int32_t y = box.y; y < box.y + box.h; ++y) {
+        for (std::int32_t x = box.x; x < box.x + box.w; ++x) {
+            if (pixel_at(panel, x, y) != color) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+std::size_t count_of(const Panel& panel, Box box, std::uint16_t color)
+{
+    return static_cast<std::size_t>(box.w * box.h) - other_than(panel, box, color);
+}
+
+void draw_view(const core::View& view)
+{
+    clear_to_ground();
+    ui::Covers covers{[]() { return nullptr; }};
+    ui::Renderer renderer{live.screen(), covers};
+    renderer.render(view);
+    live.refresh();
+    lv_obj_clean(live.screen());
+}
+
+void a_strip_without_a_cover_draws_its_glyph_on_a_tinted_tile()
+{
+    core::View view;
+    view.layout = Layout::Page;
+    view.strip = core::Strip{"Soul", "Genre, 23 songs", std::nullopt, std::nullopt, core::Icon::Note};
+    draw_view(view);
+    const Box tile{14, 40, 32, 32};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(view.tint.tint), pixel_at(live, tile.x + 16, tile.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, tile, pixel_of(view.tint.tint)));
+    view.strip->icon.reset();
+    draw_view(view);
+    TEST_ASSERT_NOT_EQUAL_UINT16(pixel_of(view.tint.tint), pixel_at(live, tile.x + 16, tile.y + 2));
+}
+
+void a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Genres";
+    view.size = core::RowSize::Large;
+    core::ViewRow row;
+    row.title = "Soul";
+    row.detail = "23 songs";
+    row.icon = core::Icon::Note;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const Box idle{14, 73, 38, 38};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(core::palette::rule), pixel_at(live, idle.x + 19, idle.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, idle, pixel_of(core::palette::rule)));
+    const Box focused{14, 121, 38, 38};
+    const std::uint16_t fill = pixel_at(live, 4, focused.y);
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(view.tint.tint), fill);
+    TEST_ASSERT_NOT_EQUAL_UINT16(fill, pixel_at(live, focused.x + 19, focused.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, focused, pixel_at(live, focused.x + 19, focused.y + 2)));
+}
+
+void draw_view_from(const core::View& view, const core::Library& library)
+{
+    clear_to_ground();
+    ui::Covers covers{[&library]() { return &library; }};
+    ui::Renderer renderer{live.screen(), covers};
+    renderer.render(view);
+    live.refresh();
+    lv_obj_clean(live.screen());
+}
+
+std::size_t pixels_differing_from_mosaic(const core::Library& library, core::Mosaic mosaic, std::int32_t x, std::int32_t y)
+{
+    std::vector<std::uint8_t> bytes(2 * 38 * 38);
+    TEST_ASSERT_TRUE(library.mosaic_pixels(mosaic, bytes));
+    std::size_t differing = 0;
+    for (std::int32_t row = 1; row < 37; ++row) {
+        for (std::int32_t column = 1; column < 37; ++column) {
+            const auto at = static_cast<std::size_t>(2 * (row * 38 + column));
+            const auto expected = static_cast<std::uint16_t>(bytes[at] | (bytes[at + 1] << 8));
+            if (pixel_at(live, x + column, y + row) != expected) {
+                ++differing;
+            }
+        }
+    }
+    return differing;
+}
+
+void a_genre_row_draws_its_mosaic_instead_of_the_note_and_the_note_only_when_the_mosaic_is_missing()
+{
+    const std::expected<core::Library, core::LibraryError> library = core::Library::open(plain_card);
+    TEST_ASSERT_TRUE(library.has_value());
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Genres";
+    view.size = core::RowSize::Large;
+    core::ViewRow row;
+    row.title = "Soul";
+    row.detail = "23 songs";
+    row.mosaic = core::Mosaic{core::Kind::Genre, 0};
+    row.icon = core::Icon::Note;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view_from(view, *library);
+    TEST_ASSERT_EQUAL_size_t(0, pixels_differing_from_mosaic(*library, *row.mosaic, 14, 73));
+    TEST_ASSERT_EQUAL_size_t(0, pixels_differing_from_mosaic(*library, *row.mosaic, 14, 121));
+    view.rows[0].mosaic = core::Mosaic{core::Kind::Genre, 99};
+    draw_view_from(view, *library);
+    const Box idle{14, 73, 38, 38};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(core::palette::rule), pixel_at(live, idle.x + 19, idle.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, idle, pixel_of(core::palette::rule)));
+}
+
+void an_all_songs_row_draws_the_list_glyph_without_a_mosaic()
+{
+    core::View view;
+    view.layout = Layout::Page;
+    view.size = core::RowSize::Large;
+    view.strip = core::Strip{"Leon Bridges", "Artist, 12 songs", std::nullopt, core::Mosaic{core::Kind::Artist, 0}, std::nullopt};
+    core::ViewRow row;
+    row.title = "All songs";
+    row.detail = "12 songs";
+    row.icon = core::Icon::List;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const Box idle{14, 103, 38, 38};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(core::palette::rule), pixel_at(live, idle.x + 19, idle.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, idle, pixel_of(core::palette::rule)));
+}
+
+void a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Songs";
+    view.size = core::RowSize::Large;
+    core::ViewRow row;
+    row.title = "Coming Home";
+    row.detail = "Leon Bridges";
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const std::uint16_t neutral = pixel_of(core::tinted(core::palette::neutral).surface);
+    TEST_ASSERT_EQUAL_UINT16(neutral, pixel_at(live, 14 + 19, 73 + 19));
+    TEST_ASSERT_EQUAL_UINT16(neutral, pixel_at(live, 14 + 19, 121 + 19));
+}
+
+void a_dimmed_device_row_draws_its_title_in_the_secondary_colour()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Bluetooth";
+    core::ViewRow row;
+    row.look = core::RowLook::Device;
+    row.title = "Scanning…";
+    row.icon = core::Icon::Bluetooth;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const Box title{46, 74, 120, 24};
+    const std::uint16_t ink = lv_color_to_u16(ui::theme::ink);
+    TEST_ASSERT_GREATER_THAN_size_t(0, count_of(live, title, ink));
+    view.rows[0].dimmed = true;
+    draw_view(view);
+    TEST_ASSERT_EQUAL_size_t(0, count_of(live, title, ink));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {18, 84, 16, 16}));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, title));
+}
+
+void device_rows_draw_a_bare_glyph_left_of_the_title()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Bluetooth";
+    core::ViewRow device;
+    device.look = core::RowLook::Device;
+    device.title = "Aria Buds 2";
+    device.detail = "Connected";
+    device.icon = core::Icon::Bluetooth;
+    core::ViewRow scan;
+    scan.look = core::RowLook::Device;
+    scan.title = "Scan for new devices";
+    scan.icon = core::Icon::Plus;
+    view.rows = {device, scan};
+    draw_view(view);
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {18, 84, 16, 16}));
+    TEST_ASSERT_EQUAL_size_t(0, ink_in(live, {14, 70, 4, 44}));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {46, 74, 100, 20}));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {18, 132, 16, 16}));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {46, 124, 150, 24}));
+}
+
+std::int32_t pill_left(const Panel& panel)
+{
+    for (std::int32_t x = 0; x < width; ++x) {
+        if (pixel_at(panel, x, 252) == pixel_of(core::palette::rule)) {
+            return x;
+        }
+    }
+    return -1;
+}
+
+void a_toast_draws_its_glyph_before_the_text_and_grows_to_hold_it()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Songs";
+    view.toast = "Added to queue";
+    draw_view(view);
+    const std::int32_t plain = pill_left(live);
+    TEST_ASSERT_GREATER_THAN_INT32(0, plain);
+    view.toast_icon = core::Icon::QueueAdd;
+    draw_view(view);
+    const std::int32_t with_icon = pill_left(live);
+    TEST_ASSERT_LESS_THAN_INT32(plain - 10, with_icon);
+    TEST_ASSERT_GREATER_THAN_size_t(15, other_than(live, {with_icon + 12, 244, 16, 16}, pixel_of(core::palette::rule)));
+}
+
+core::View now_playing_view()
+{
+    core::View view;
+    view.layout = Layout::NowPlaying;
+    view.now_playing.title = "Coming Home";
+    view.now_playing.artist = "Leon Bridges";
+    view.now_playing.genre = "Soul";
+    view.now_playing.state = "Playing";
+    view.now_playing.length_ms = 200'000;
+    return view;
+}
+
+void now_playing_draws_a_repeat_glyph_at_the_right_of_the_state_line_when_a_mode_is_set()
+{
+    core::View view = now_playing_view();
+    draw_view(view);
+    TEST_ASSERT_EQUAL_size_t(0, ink_in(live, {208, 202, 20, 20}));
+    view.now_playing.mode = "Repeat all";
+    draw_view(view);
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {208, 202, 20, 20}));
+}
+
+void now_playing_draws_the_double_arrow_while_seeking()
+{
+    core::View view = now_playing_view();
+    view.now_playing.seeking = true;
+    draw_view(view);
+    constexpr Box arrows{14, 205, ui::theme::state_icon, ui::theme::state_icon};
+    const std::vector<std::uint16_t> seeking = picture_of(live, arrows);
+    clear_to_ground();
+    lv_obj_set_style_bg_color(live.screen(), ui::theme::color(view.tint.now_playing), LV_PART_MAIN);
+    lv_obj_t* glyph = ui::icon(live.screen(), core::Icon::Seek, ui::theme::state_icon, ui::theme::color(view.tint.secondary));
+    lv_obj_set_pos(glyph, arrows.x, arrows.y);
+    live.refresh();
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, arrows));
+    TEST_ASSERT_TRUE(picture_of(live, arrows) == seeking);
+}
+
 class CountingCard final : public platform::Card {
 public:
     [[nodiscard]] bool read(std::string_view file, std::uint32_t offset, std::span<std::uint8_t> out) const override
@@ -314,7 +662,7 @@ void a_cover_that_stays_on_screen_is_not_evicted_while_others_come_and_go()
     ui::Renderer renderer{live.screen(), covers};
     core::View view;
     view.layout = Layout::Page;
-    view.strip = core::Strip{"Album", "Album, 400 songs", 0, std::nullopt};
+    view.strip = core::Strip{"Album", "Album, 400 songs", 0, std::nullopt, std::nullopt};
     for (std::uint16_t row = 0; row < 4; ++row) {
         view.rows.push_back(core::ViewRow{});
     }
@@ -357,6 +705,18 @@ int main()
     RUN_TEST(drawing_step_by_step_matches_drawing_from_scratch);
     RUN_TEST(drawing_arabic_step_by_step_matches_drawing_from_scratch);
     RUN_TEST(drawing_playback_seeking_and_screen_off_matches_drawing_from_scratch);
+    RUN_TEST(every_icon_draws_ink_inside_its_own_box_and_differs_from_the_others);
+    RUN_TEST(a_message_puts_its_glyph_above_a_left_aligned_heading);
+    RUN_TEST(a_strip_without_a_cover_draws_its_glyph_on_a_tinted_tile);
+    RUN_TEST(a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus);
+    RUN_TEST(a_genre_row_draws_its_mosaic_instead_of_the_note_and_the_note_only_when_the_mosaic_is_missing);
+    RUN_TEST(an_all_songs_row_draws_the_list_glyph_without_a_mosaic);
+    RUN_TEST(a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused);
+    RUN_TEST(a_dimmed_device_row_draws_its_title_in_the_secondary_colour);
+    RUN_TEST(device_rows_draw_a_bare_glyph_left_of_the_title);
+    RUN_TEST(a_toast_draws_its_glyph_before_the_text_and_grows_to_hold_it);
+    RUN_TEST(now_playing_draws_a_repeat_glyph_at_the_right_of_the_state_line_when_a_mode_is_set);
+    RUN_TEST(now_playing_draws_the_double_arrow_while_seeking);
     RUN_TEST(a_cover_that_stays_on_screen_is_not_evicted_while_others_come_and_go);
     return UNITY_END();
 }

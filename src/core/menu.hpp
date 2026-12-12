@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/browse.hpp"
+#include "core/icon.hpp"
 #include "core/library.hpp"
 #include "core/player.hpp"
 #include "core/queue.hpp"
@@ -32,6 +33,7 @@ enum class Topic : std::uint8_t {
     SettingsList,
     LetterJump,
     Setting,
+    Brightness,
     PairedDevice,
     ConnectedDevice,
     NewDevice,
@@ -93,6 +95,7 @@ struct MenuPage {
     PageKind kind = PageKind::Actions;
     std::vector<MenuRow> rows;
     std::size_t focus = 0;
+    std::optional<Icon> icon;
 };
 
 enum class MenuState : std::uint8_t {
@@ -161,6 +164,7 @@ struct MenuResult {
     case Topic::LetterJump:
         return "Letter jump";
     case Topic::Setting:
+    case Topic::Brightness:
         return "Setting, " + subject.detail;
     case Topic::PairedDevice:
         return "Device, paired";
@@ -172,9 +176,30 @@ struct MenuResult {
     return {};
 }
 
+[[nodiscard]] inline std::optional<Icon> topic_icon(Topic topic)
+{
+    switch (topic) {
+    case Topic::Genre:
+    case Topic::SongsList:
+        return Icon::Note;
+    case Topic::PlaylistsList:
+        return Icon::List;
+    case Topic::AlbumsList:
+        return Icon::Record;
+    case Topic::Brightness:
+        return Icon::Sun;
+    case Topic::PairedDevice:
+    case Topic::ConnectedDevice:
+    case Topic::NewDevice:
+        return Icon::Bluetooth;
+    default:
+        return std::nullopt;
+    }
+}
+
 [[nodiscard]] inline MenuPage context_page(const Subject& subject, PlayerGroup group)
 {
-    MenuPage page{subject.title, subtitle(subject), {}, PageKind::Actions, {}, 0};
+    MenuPage page{subject.title, subtitle(subject), {}, PageKind::Actions, {}, 0, topic_icon(subject.topic)};
     const auto add = [&page](const char* label, Action action) {
         page.rows.push_back({label, {}, {}, action});
     };
@@ -233,6 +258,7 @@ struct MenuResult {
     case Topic::LetterJump:
         break;
     case Topic::Setting:
+    case Topic::Brightness:
         add("Reset to default", Action::ResetSetting);
         break;
     case Topic::PairedDevice:
@@ -252,9 +278,9 @@ struct MenuResult {
     return page;
 }
 
-[[nodiscard]] inline MenuPage choice_page(std::string title, std::string subtitle, Action action, std::vector<std::pair<std::string, std::string>> choices, std::vector<std::uint8_t> values, std::uint8_t current)
+[[nodiscard]] inline MenuPage choice_page(std::string title, std::string subtitle, Icon icon, Action action, std::vector<std::pair<std::string, std::string>> choices, std::vector<std::uint8_t> values, std::uint8_t current)
 {
-    MenuPage page{std::move(title), std::move(subtitle), {}, PageKind::Choices, {}, 0};
+    MenuPage page{std::move(title), std::move(subtitle), {}, PageKind::Choices, {}, 0, icon};
     for (std::size_t i = 0; i < choices.size(); ++i) {
         const bool selected = values[i] == current;
         page.rows.push_back({std::move(choices[i].first), {}, std::move(choices[i].second), action, values[i], selected});
@@ -267,7 +293,7 @@ struct MenuResult {
 
 [[nodiscard]] inline MenuPage repeat_page(Repeat current)
 {
-    return choice_page("Repeat", "Applies to every list", Action::Repeat,
+    return choice_page("Repeat", "Applies to every list", Icon::Repeat, Action::Repeat,
         {{"Repeat off", "Stop after the last song"}, {"Repeat 1", "Loop the current song"}, {"Repeat all", "Loop the whole list"}, {"Shuffle", "Random order, never stops"}},
         {0, 1, 2, 3}, static_cast<std::uint8_t>(current));
 }
@@ -280,7 +306,7 @@ struct MenuResult {
         choices.push_back({sleep_value(static_cast<Sleep>(i)), {}});
         values.push_back(i);
     }
-    return choice_page("Sleep timer", "Pauses after the time", Action::SleepTimer, std::move(choices), std::move(values), static_cast<std::uint8_t>(current));
+    return choice_page("Sleep timer", "Pauses after the time", Icon::Moon, Action::SleepTimer, std::move(choices), std::move(values), static_cast<std::uint8_t>(current));
 }
 
 [[nodiscard]] inline MenuPage sort_page(Kind kind, Sort current)
@@ -294,15 +320,15 @@ struct MenuResult {
         choices.push_back({sort_name(sort), {}});
         values.push_back(static_cast<std::uint8_t>(sort));
     }
-    return choice_page(std::string{"Sort "} + names[at], lists[at], Action::Sort, std::move(choices), std::move(values), static_cast<std::uint8_t>(current));
+    return choice_page(std::string{"Sort "} + names[at], lists[at], Icon::Sort, Action::Sort, std::move(choices), std::move(values), static_cast<std::uint8_t>(current));
 }
 
 [[nodiscard]] inline MenuPage confirm_page(Action action, const Subject& subject)
 {
     if (action == Action::ClearQueue) {
-        return {"Clear queue?", subject.detail, "Everything after the current song is removed.", PageKind::Confirm, {{"Cancel", {}, {}, Action::Cancel}, {"Clear queue", {}, {}, Action::ClearQueue}}, 0};
+        return {"Clear queue?", subject.detail, "Everything after the current song is removed.", PageKind::Confirm, {{"Cancel", {}, {}, Action::Cancel}, {"Clear queue", {}, {}, Action::ClearQueue}}, 0, Icon::Queue};
     }
-    return {"Forget device?", subject.title, "You will need to pair it again before it connects.", PageKind::Confirm, {{"Cancel", {}, {}, Action::Cancel}, {"Forget device", {}, {}, Action::ForgetDevice}}, 0};
+    return {"Forget device?", subject.title, "You will need to pair it again before it connects.", PageKind::Confirm, {{"Cancel", {}, {}, Action::Cancel}, {"Forget device", {}, {}, Action::ForgetDevice}}, 0, Icon::Bluetooth};
 }
 
 class Menu {

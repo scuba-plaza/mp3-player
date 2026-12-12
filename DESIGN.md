@@ -20,7 +20,12 @@ Rules that are settled
    between rows, one accent colour per screen taken from the cover art.
 3. Cover art is mandatory in the design. Every song, album, artist, genre and
    playlist row has a cover tile; when there is no cover the tile is drawn as
-   a plain neutral square, never left out or replaced by an icon.
+   a plain neutral square, never left out. Artists, genres and playlists show
+   the mosaic of their covers (GENMOS.BIN for genres). The one exception is a
+   glyph the design boards show on the tile: the "All songs" row, the strip of
+   a context menu, a choice page, a confirm page, an empty playlist or the
+   genre details, and a genre whose mosaic cannot be read (core::Icon; the
+   mosaic, when there is one, wins over the glyph in ui::tile()).
 4. The status header (Bluetooth device and battery) is on every screen except
    Layout::Off, which is fully black. Content starts below it.
 5. Context replaces Home. There is no Home key. The Context key opens the
@@ -83,6 +88,7 @@ Files
 -----
 
     src/core/view.hpp       View, ViewRow, Layout, RowLook, RowSize
+    src/core/icon.hpp       Icon: the glyphs the UI can draw
     src/core/tint.hpp       palette, Tinted, mix, contrast
     src/core/router.hpp     Screen, Command, route(): key -> command
     src/core/key.hpp        Key, Press
@@ -93,6 +99,7 @@ Files
     src/ui/theme.hpp        sizes, Color to lv_color_t, font declarations
     src/ui/components.cpp   box, text, status_header, title_bar, strips,
                             row_box and every RowLook
+    src/ui/icon.cpp         ui::icon(): the stroke list of every Icon
     src/ui/scene.cpp        one paint() per Part
     src/ui/render.cpp       compose(): Layout to Parts, background colour
     src/ui/covers.cpp       cover cache (96 entries) from the library
@@ -127,7 +134,9 @@ new AppScreen alternative with an act() and a describe().
 
 Layouts, from the code in render.cpp:
 
-- Message: one centred Empty (heading plus wrapped body) at y 68.
+- Message: one left-aligned Empty (24 px glyph, heading, wrapped body) from
+  y 78. Empty states on List and Page layouts use the same block below the
+  rows.
 - MainMenu: optional "Now playing" strip at y 34 (52 px, tinted, focusable
   with Up from the first row), then rows.
 - List: title bar (y 32, 34 px, left title, right "n / total"), rows from
@@ -162,8 +171,8 @@ Scene stacks five layers, drawn bottom to top:
 - Toast: one-line pill at the bottom, 1500 ms (App::overlay_ms), set with
   App::show(). Used for battery warnings at 10 and 5 percent, "Added to
   queue", "Headphones disconnected", "Connect headphones to play", "Sleep
-  timer ended" and a setting reset. Use it for transient results, never for
-  instructions.
+  timer ended" and a setting reset. A toast may carry a 16 px glyph
+  (View.toast_icon). Use it for transient results, never for instructions.
 
 Overlays are fields on View (volume, toast, bubble). To add an overlay, add
 a Part, a Layer entry and a field, and keep it above Content.
@@ -254,8 +263,12 @@ Rules:
 - Latin range is U+0020-007E, U+00A0-017F, the ellipsis and the minus sign.
   Any new character in an interface string needs a glyph in every font;
   test/test_glyphs checks it. Do not add Arabic strings to the interface.
-- Symbols (Bluetooth, play, pause, next, chevron, volume) come from
-  lv_font_montserrat_12 as LV_SYMBOL_*. This is the only icon set.
+- Symbols (Bluetooth in the header, play, pause, next, chevron, volume) come
+  from lv_font_montserrat_12 as LV_SYMBOL_*.
+- Every other glyph is a core::Icon (src/core/icon.hpp) drawn as strokes on a
+  24 unit grid by ui::icon() (src/ui/icon.cpp), in any size and colour. To add
+  one: add the enumerator before Icon::Count and its stroke list. test_render
+  draws every icon below Count, so the new glyph is checked without a new test.
 
 
 Rows
@@ -273,8 +286,9 @@ A row is a core::ViewRow with a RowLook. A look is a case in fill_row()
 | Choice   | title, optional hint, radio ring at the right; no bottom rule|
 | Details  | label (13, secondary) and value (16) in two columns          |
 | Label    | 12 secondary caption at the bottom of a 24 px row            |
+| Device   | 16 px bare glyph, 16 title, optional 12/13 detail; Bluetooth |
 
-Cover, Track, MainMenu and Details get a 1 px rule underneath. Menu and
+Cover, Track, MainMenu, Details and Device get a 1 px rule underneath. Menu and
 Choice do not. Focus fills the whole row with the tint.
 
 To add a look: add the enumerator, a case in fill_row(), the rule decision
@@ -391,12 +405,6 @@ answer in a change; ask.
 - Screens without a key-hint-free design: no memory card, no library found,
   could not connect, empty queue (issue #2). Proposals must be shown before
   implementing.
-- The design side of the boards shows glyphs (message screens, tile glyphs,
-  toast glyphs, Bluetooth list, repeat and seek) that the code does not draw
-  and that the simulator pictures I opened on the boards did not show. The only icons
-  in the code are LV_SYMBOL_* from lv_font_montserrat_12. The screens are
-  named in docs/design/SCREENS.md. Whether to build them, and from what
-  font or asset, is undecided.
 - Page layouts (details, album, artist, genre, playlist) have no
   "n / total" indicator; only top-level lists and the queue do.
 - Many pixel positions are literals in scene.cpp and components.cpp (for

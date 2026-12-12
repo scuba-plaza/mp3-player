@@ -164,7 +164,7 @@ public:
     void tick()
     {
         if (player_.tick() == Notice::SleepEnded) {
-            show("Sleep timer ended");
+            show("Sleep timer ended", Icon::Moon);
             power_off_at_ = clock_.now_ms() + overlay_ms;
         }
         if (player_.take_headphone_volume_change()) {
@@ -192,11 +192,11 @@ public:
         status_.battery = percent;
         if (percent <= 5 && !warned_5_) {
             warned_5_ = warned_10_ = true;
-            show("Battery low: 5%");
+            show("Battery low: 5%", Icon::Power);
         }
         else if (percent <= 10 && !warned_10_) {
             warned_10_ = true;
-            show("Battery low: 10%");
+            show("Battery low: 10%", Icon::Power);
         }
     }
 
@@ -248,6 +248,7 @@ public:
         }
         if (clock_.now_ms() < toast_until_) {
             view.toast = toast_;
+            view.toast_icon = toast_icon_;
         }
         return view;
     }
@@ -505,9 +506,10 @@ private:
         }
     }
 
-    void show(std::string message)
+    void show(std::string message, std::optional<Icon> icon = std::nullopt)
     {
         toast_ = std::move(message);
+        toast_icon_ = icon;
         toast_until_ = clock_.now_ms() + overlay_ms;
         off_ = false;
         last_key_ms_ = clock_.now_ms();
@@ -556,7 +558,7 @@ private:
     void start_tracks(std::vector<TrackId> tracks, std::size_t position, std::string source)
     {
         if (!status_.connected) {
-            show("Connect headphones to play");
+            show("Connect headphones to play", Icon::Bluetooth);
             return;
         }
         if (tracks.empty()) {
@@ -773,7 +775,7 @@ private:
         }
         if (player_.state() == PlayState::Stopped) {
             if (!status_.connected) {
-                show("Connect headphones to play");
+                show("Connect headphones to play", Icon::Bluetooth);
                 return;
             }
             player_.start(std::move(tracks), 0);
@@ -789,7 +791,7 @@ private:
                 player_.queue().add_to_queue(track);
             }
         }
-        show("Added to queue");
+        show("Added to queue", Icon::QueueAdd);
     }
 
     void go_to(Kind kind)
@@ -924,7 +926,7 @@ private:
         view.focus = queue_display(screen.focus) - screen.top;
         focus_tint(view);
         if (upcoming.empty()) {
-            view.empty = Empty{"Nothing is next", ""};
+            view.empty = Empty{"Nothing is next", "", Icon::Queue};
         }
     }
 
@@ -1011,7 +1013,7 @@ private:
         status_.connected = connected.has_value();
         player_.set_headphones(connected.has_value());
         if (!connected && !switching) {
-            show("Headphones disconnected");
+            show("Headphones disconnected", Icon::Bluetooth);
         }
         if (ConnectScreen* screen = std::get_if<ConnectScreen>(&nav_.top()); screen && connected == screen->name) {
             nav_.back();
@@ -1143,17 +1145,20 @@ private:
     [[nodiscard]] std::optional<Subject> subject_of(const SettingsScreen& screen)
     {
         if (screen.focus == 1 || screen.focus == 2) {
-            target_.setting = screen.focus;
-            return Subject{Topic::Setting, settings_titles[screen.focus], setting_value(screen.focus), Sort::AZ, true};
+            return setting_subject(screen.focus);
         }
         return Subject{Topic::SettingsList, settings_titles[screen.focus], {}, Sort::AZ, true};
     }
 
     [[nodiscard]] std::optional<Subject> subject_of(const ChoiceScreen& screen)
     {
-        const std::size_t setting = screen.brightness ? 1 : 2;
+        return setting_subject(screen.brightness ? 1 : 2);
+    }
+
+    [[nodiscard]] Subject setting_subject(std::size_t setting)
+    {
         target_.setting = setting;
-        return Subject{Topic::Setting, settings_titles[setting], setting_value(setting), Sort::AZ, true};
+        return Subject{setting == 1 ? Topic::Brightness : Topic::Setting, settings_titles[setting], setting_value(setting), Sort::AZ, true};
     }
 
     [[nodiscard]] std::optional<Subject> subject_of(const InfoScreen&)
@@ -1293,6 +1298,8 @@ private:
         const std::size_t paired = bluetooth_.paired().size();
         for (std::size_t i = 0; i < rows.size(); ++i) {
             ViewRow row;
+            row.look = RowLook::Device;
+            row.icon = Icon::Bluetooth;
             row.title = rows[i];
             if (bluetooth_.connected() == rows[i]) {
                 row.detail = "Connected";
@@ -1306,14 +1313,10 @@ private:
             view.rows.push_back(std::move(row));
         }
         ViewRow last;
-        if (screen.scanning) {
-            last.look = RowLook::Label;
-            last.title = "Scanning…";
-        }
-        else {
-            last.look = RowLook::Cover;
-            last.title = "Scan for new devices";
-        }
+        last.look = RowLook::Device;
+        last.icon = screen.scanning ? Icon::Bluetooth : Icon::Plus;
+        last.dimmed = screen.scanning;
+        last.title = screen.scanning ? "Scanning…" : "Scan for new devices";
         view.rows.push_back(std::move(last));
         view.focus = screen.focus;
     }
@@ -1322,10 +1325,10 @@ private:
     {
         view.layout = Layout::Message;
         if (screen.failed) {
-            view.empty = Empty{"Couldn't connect", "Check that the headphones are on and close by."};
+            view.empty = Empty{"Couldn't connect", "Check that the headphones are on and close by.", Icon::Bluetooth};
         }
         else {
-            view.empty = Empty{"Connecting", screen.name};
+            view.empty = Empty{"Connecting", screen.name, Icon::Bluetooth};
             view.status.device = "Connecting…";
             view.status.connected = true;
         }
@@ -1335,7 +1338,7 @@ private:
     {
         const MenuPage& page = menu_->page();
         view.layout = Layout::MenuPage;
-        view.strip = Strip{page.title, page.subtitle, std::nullopt, std::nullopt};
+        view.strip = Strip{page.title, page.subtitle, std::nullopt, std::nullopt, page.icon};
         if (target_.item) {
             view.strip->cover = cover_of(target_.kind, target_.index);
             view.strip->mosaic = mosaic_of(target_.kind, target_.index);
@@ -1496,11 +1499,16 @@ private:
         if (screen.parent) {
             view.layout = Layout::Page;
             const Group group = library_->group(*screen.parent, screen.parent_index);
-            view.strip = Strip{library_->text(group.name), std::format("{}, {}", kind_name(*screen.parent), songs_text(group.songs.count)), cover_of(*screen.parent, screen.parent_index), std::nullopt};
+            view.strip = Strip{library_->text(group.name), std::format("{}, {}", kind_name(*screen.parent), songs_text(group.songs.count)), cover_of(*screen.parent, screen.parent_index), std::nullopt, std::nullopt};
             view.strip->mosaic = mosaic_of(*screen.parent, screen.parent_index);
+            if (*screen.parent == Kind::Genre) {
+                view.strip->icon = Icon::Note;
+            }
             view.tint = tint_of(view.strip->cover);
             if (*screen.parent == Kind::Playlist && count == 0) {
-                view.empty = Empty{"No songs yet", "Add songs to this playlist on your computer, then copy the library again."};
+                view.strip->mosaic.reset();
+                view.strip->icon = Icon::List;
+                view.empty = Empty{"No songs yet", "Add songs to this playlist on your computer, then copy the library again.", Icon::Note};
             }
         }
         else {
@@ -1514,7 +1522,7 @@ private:
             item.look = rows.look;
             if (rows.all_songs_row && i == 0) {
                 item.title = "All songs";
-                item.mosaic = mosaic_of(Kind::Artist, screen.parent_index);
+                item.icon = Icon::List;
                 item.detail = songs_text(library_->group(Kind::Artist, screen.parent_index).songs.count);
             }
             else {
@@ -1523,6 +1531,9 @@ private:
                 const std::uint16_t index = rows.list.index(*library_, position);
                 item.cover = cover_of(rows.list.kind(), index);
                 item.mosaic = mosaic_of(rows.list.kind(), index);
+                if (rows.list.kind() == Kind::Genre) {
+                    item.icon = Icon::Note;
+                }
                 item.title = row.title;
                 item.detail = row.detail;
                 item.number = row.number;
@@ -1545,7 +1556,10 @@ private:
         view.layout = Layout::Page;
         view.size = RowSize::Small;
         const std::string title = screen.kind == Kind::Song ? track_title(screen.index) : group_name(screen.kind, screen.index);
-        view.strip = Strip{title, std::string{kind_name(screen.kind)} + " details", cover_of(screen.kind, screen.index), std::nullopt};
+        view.strip = Strip{title, std::string{kind_name(screen.kind)} + " details", cover_of(screen.kind, screen.index), std::nullopt, std::nullopt};
+        if (screen.kind == Kind::Genre) {
+            view.strip->icon = Icon::Note;
+        }
         view.tint = tint_of(view.strip->cover);
         for (const Detail& detail : details(*library_, screen.kind, screen.index)) {
             ViewRow row;
@@ -1610,13 +1624,13 @@ private:
     {
         switch (message) {
         case Message::Starting:
-            return {"Loading library", "Reading songs from the card"};
+            return {"Loading library", "Reading songs from the card", Icon::Note};
         case Message::NoCard:
-            return {"No memory card", "Insert the microSD card with your music."};
+            return {"No memory card", "Insert the microSD card with your music.", Icon::Card};
         case Message::NoLibrary:
-            return {"No library found", "Copy your music library to the card."};
+            return {"No library found", "Copy your music library to the card.", Icon::Note};
         case Message::PoweringOff:
-            return {"Powering off", ""};
+            return {"Powering off", "", Icon::Power};
         }
         return {};
     }
@@ -1650,6 +1664,7 @@ private:
     std::optional<std::string> last_connected_;
     MenuTarget target_;
     std::string toast_;
+    std::optional<Icon> toast_icon_;
     std::uint32_t toast_until_ = 0;
     bool warned_10_ = false;
     bool warned_5_ = false;

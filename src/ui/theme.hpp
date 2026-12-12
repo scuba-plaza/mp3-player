@@ -58,6 +58,13 @@ inline constexpr std::int32_t progress_y = 238;
 inline constexpr std::int32_t toast_height = 28;
 inline constexpr std::int32_t volume_height = 36;
 inline constexpr std::int32_t bubble_size = 44;
+inline constexpr std::int32_t message_top = 78;
+inline constexpr std::int32_t message_gap = 20;
+inline constexpr std::int32_t message_icon = 24;
+inline constexpr std::int32_t device_icon = 16;
+inline constexpr std::int32_t toast_icon = 16;
+inline constexpr std::int32_t state_icon = 14;
+inline constexpr std::int32_t device_column = 32;
 
 [[nodiscard]] inline lv_color_t color(core::Color c)
 {

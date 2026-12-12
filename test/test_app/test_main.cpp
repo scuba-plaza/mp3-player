@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -65,6 +67,12 @@ struct Rig {
 void assert_text(const char* expected, const std::string& actual)
 {
     TEST_ASSERT_EQUAL_STRING(expected, actual.c_str());
+}
+
+void assert_icon(core::Icon expected, const std::optional<core::Icon>& actual)
+{
+    TEST_ASSERT_TRUE(actual.has_value());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<std::uint8_t>(expected), static_cast<std::uint8_t>(*actual));
 }
 
 void main_menu_lists_the_library_with_counts_and_no_strip_when_nothing_plays()
@@ -164,6 +172,32 @@ void without_a_card_or_library_center_checks_again()
     rig.library_card = &card;
     rig.press(Key::Center);
     TEST_ASSERT_TRUE(rig.view().layout == Layout::MainMenu);
+}
+
+void message_screens_carry_a_glyph_above_their_heading()
+{
+    {
+        platform::FakeClock clock;
+        platform::FakeAudio audio{clock, [](core::TrackId) { return 200'000U; }};
+        core::Player player{audio, clock};
+        platform::MemoryStorage storage;
+        platform::FakeBluetooth bluetooth{clock, {}, std::nullopt, {}, {}};
+        core::App app{player, clock, storage, bluetooth, []() { return core::Card{true, core::Library::open(card)}; }};
+        assert_icon(core::Icon::Note, app.view().empty->icon);
+    }
+    Rig rig;
+    rig.card_present = false;
+    rig.app.load();
+    assert_icon(core::Icon::Card, rig.view().empty->icon);
+    const platform::FolderCard none{"fixtures"};
+    rig.card_present = true;
+    rig.library_card = &none;
+    rig.press(Key::Center);
+    assert_icon(core::Icon::Note, rig.view().empty->icon);
+    rig.library_card = &card;
+    rig.press(Key::Center);
+    rig.press(Key::Power, Press::Long);
+    assert_icon(core::Icon::Power, rig.view().empty->icon);
 }
 
 void the_screen_goes_off_after_30_s_and_power_wakes_it()
@@ -289,6 +323,7 @@ void an_empty_playlist_says_so()
     TEST_ASSERT_TRUE(view.rows.empty());
     assert_text("No songs yet", view.empty->title);
     assert_text("Add songs to this playlist on your computer, then copy the library again.", view.empty->body);
+    assert_icon(core::Icon::Note, view.empty->icon);
 }
 
 void letter_jump_moves_over_the_grid_and_center_jumps_to_the_first_name()
@@ -489,6 +524,7 @@ void losing_the_headphones_pauses_with_a_toast_and_play_is_refused_until_they_re
     rig.pass(25);
     TEST_ASSERT_TRUE(rig.player.state() == core::PlayState::Paused);
     assert_text("Headphones disconnected", *rig.view().toast);
+    assert_icon(core::Icon::Bluetooth, rig.view().toast_icon);
     TEST_ASSERT_FALSE(rig.view().status.connected);
     rig.pass(1600);
     TEST_ASSERT_FALSE(rig.view().toast.has_value());
@@ -497,6 +533,7 @@ void losing_the_headphones_pauses_with_a_toast_and_play_is_refused_until_they_re
     rig.press(Key::Center);
     TEST_ASSERT_TRUE(rig.view().layout == Layout::List);
     assert_text("Connect headphones to play", *rig.view().toast);
+    assert_icon(core::Icon::Bluetooth, rig.view().toast_icon);
     rig.bluetooth.connect("Aria Buds 2");
     rig.pass(2000);
     rig.press(Key::Center);
@@ -510,6 +547,7 @@ void low_battery_warns_once_at_10_and_once_at_5()
     TEST_ASSERT_FALSE(rig.view().toast.has_value());
     rig.app.set_battery(10);
     assert_text("Battery low: 10%", *rig.view().toast);
+    assert_icon(core::Icon::Power, rig.view().toast_icon);
     rig.pass(1600);
     rig.app.set_battery(10);
     rig.app.set_battery(9);
@@ -527,6 +565,7 @@ void the_sleep_timer_ending_pauses_with_a_toast_then_powers_off()
     rig.pass(15 * 60'000);
     TEST_ASSERT_TRUE(rig.player.state() == core::PlayState::Paused);
     assert_text("Sleep timer ended", *rig.view().toast);
+    assert_icon(core::Icon::Moon, rig.view().toast_icon);
     TEST_ASSERT_FALSE(rig.app.powered_off());
     rig.press(Key::VolumeDown);
     rig.pass(1600);
@@ -558,6 +597,7 @@ void context_on_a_song_opens_its_page_and_add_to_queue_closes_with_a_toast()
     view = rig.view();
     TEST_ASSERT_TRUE(view.layout == Layout::List);
     assert_text("Added to queue", *view.toast);
+    assert_icon(core::Icon::QueueAdd, view.toast_icon);
     TEST_ASSERT_EQUAL_UINT32(6, rig.player.queue().upcoming()[0].track);
     TEST_ASSERT_TRUE(rig.player.queue().upcoming()[0].by_hand);
 }
@@ -669,6 +709,7 @@ void clearing_the_queue_asks_first_and_leaves_nothing_next()
     TEST_ASSERT_EQUAL_size_t(1, view.rows.size());
     assert_text("Nothing is next", view.empty->title);
     assert_text("", view.empty->body);
+    assert_icon(core::Icon::Queue, view.empty->icon);
 }
 
 void open_settings(Rig& rig)
@@ -842,6 +883,7 @@ void a_setting_can_be_reset_to_its_default_from_its_menu()
     rig.press(Key::Center);
     assert_text("60%", rig.view().rows[1].trailing);
     assert_text("Brightness reset to 60%", *rig.view().toast);
+    TEST_ASSERT_FALSE(rig.view().toast_icon.has_value());
 }
 
 void library_and_about_are_read_only_details()
@@ -866,6 +908,104 @@ void library_and_about_are_read_only_details()
     assert_text("0.1", view.rows[0].detail);
 }
 
+void rows_and_strips_carry_a_glyph_where_the_design_has_one()
+{
+    Rig rig;
+    open(rig, 3, 0);
+    assert_icon(core::Icon::Note, rig.view().rows[0].icon);
+    rig.press(Key::Center);
+    assert_icon(core::Icon::Note, rig.view().strip->icon);
+    rig.press(Key::Back);
+    rig.press(Key::Right);
+    assert_icon(core::Icon::Note, rig.view().strip->icon);
+
+    Rig artist;
+    open(artist, 1, 0);
+    TEST_ASSERT_FALSE(artist.view().rows[0].icon.has_value());
+    artist.press(Key::Center);
+    assert_text("All songs", artist.view().rows[0].title);
+    assert_icon(core::Icon::List, artist.view().rows[0].icon);
+    TEST_ASSERT_FALSE(artist.view().rows[1].icon.has_value());
+    TEST_ASSERT_FALSE(artist.view().strip->icon.has_value());
+
+    Rig songs;
+    open(songs, 0, 0);
+    TEST_ASSERT_FALSE(songs.view().rows[0].icon.has_value());
+}
+
+void an_empty_playlist_shows_a_list_glyph_instead_of_a_mosaic()
+{
+    Rig rig;
+    open(rig, 4, 2);
+    rig.press(Key::Center);
+    const core::View view = rig.view();
+    assert_icon(core::Icon::List, view.strip->icon);
+    TEST_ASSERT_FALSE(view.strip->mosaic.has_value());
+}
+
+void context_menus_show_the_glyph_of_their_subject()
+{
+    const auto strip_icon = [](int main_row, int focus_row) {
+        Rig rig;
+        for (int i = 0; i < main_row; ++i) {
+            rig.press(Key::Down);
+        }
+        if (focus_row >= 0) {
+            rig.press(Key::Center);
+            for (int i = 0; i < focus_row; ++i) {
+                rig.press(Key::Down);
+            }
+        }
+        rig.press(Key::Context);
+        return rig.view().strip->icon;
+    };
+    assert_icon(core::Icon::Note, strip_icon(0, -1));
+    TEST_ASSERT_FALSE(strip_icon(1, -1).has_value());
+    assert_icon(core::Icon::Record, strip_icon(2, -1));
+    assert_icon(core::Icon::List, strip_icon(4, -1));
+    assert_icon(core::Icon::Note, strip_icon(3, 0));
+    TEST_ASSERT_FALSE(strip_icon(0, 0).has_value());
+
+    Rig settings;
+    open_settings(settings);
+    settings.press(Key::Down);
+    settings.press(Key::Center);
+    settings.press(Key::Context);
+    assert_icon(core::Icon::Sun, settings.view().strip->icon);
+    settings.press(Key::Context);
+    settings.press(Key::Back);
+    settings.press(Key::Down);
+    settings.press(Key::Center);
+    settings.press(Key::Context);
+    TEST_ASSERT_FALSE(settings.view().strip->icon.has_value());
+}
+
+void choice_and_confirm_pages_show_their_glyph_on_the_strip()
+{
+    Rig rig;
+    rig.press(Key::Context);
+    rig.press(Key::Center);
+    assert_icon(core::Icon::Sort, rig.view().strip->icon);
+    rig.press(Key::Back);
+    rig.press(Key::Up);
+    rig.press(Key::Up);
+    rig.press(Key::Center);
+    assert_icon(core::Icon::Repeat, rig.view().strip->icon);
+    rig.press(Key::Back);
+    rig.press(Key::Down);
+    rig.press(Key::Center);
+    assert_icon(core::Icon::Moon, rig.view().strip->icon);
+}
+
+void the_device_menu_shows_a_bluetooth_glyph()
+{
+    Rig rig;
+    open_settings(rig);
+    rig.press(Key::Center);
+    rig.press(Key::Context);
+    assert_icon(core::Icon::Bluetooth, rig.view().strip->icon);
+}
+
 void bluetooth_lists_devices_and_connects_a_paired_one()
 {
     Rig rig;
@@ -878,6 +1018,12 @@ void bluetooth_lists_devices_and_connects_a_paired_one()
     assert_text("Car speaker", view.rows[1].title);
     assert_text("Paired", view.rows[1].detail);
     assert_text("Scan for new devices", view.rows[3].title);
+    for (std::size_t i = 0; i < 3; ++i) {
+        TEST_ASSERT_TRUE(view.rows[i].look == core::RowLook::Device);
+        assert_icon(core::Icon::Bluetooth, view.rows[i].icon);
+    }
+    TEST_ASSERT_TRUE(view.rows[3].look == core::RowLook::Device);
+    assert_icon(core::Icon::Plus, view.rows[3].icon);
     rig.press(Key::Down);
     assert_text("Paired", rig.view().rows[1].detail);
     rig.press(Key::Center);
@@ -886,6 +1032,7 @@ void bluetooth_lists_devices_and_connects_a_paired_one()
     TEST_ASSERT_TRUE(view.layout == Layout::Message);
     assert_text("Connecting", view.empty->title);
     assert_text("Car speaker", view.empty->body);
+    assert_icon(core::Icon::Bluetooth, view.empty->icon);
     assert_text("Connecting…", view.status.device);
     TEST_ASSERT_TRUE(view.status.connected);
     rig.pass(1000);
@@ -907,6 +1054,7 @@ void a_device_out_of_reach_gives_up_after_15_s()
     core::View view = rig.view();
     assert_text("Couldn't connect", view.empty->title);
     assert_text("Check that the headphones are on and close by.", view.empty->body);
+    assert_icon(core::Icon::Bluetooth, view.empty->icon);
     TEST_ASSERT_FALSE(view.status.connected);
     rig.press(Key::Back);
     assert_text("Bluetooth", rig.view().title);
@@ -925,8 +1073,12 @@ void scanning_finds_new_devices_and_center_pairs_one()
     core::View view = rig.view();
     assert_text("Desk headset", view.rows[3].title);
     assert_text("New", view.rows[3].detail);
-    TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Label);
+    TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Device);
     assert_text("Scanning…", view.rows[4].title);
+    assert_icon(core::Icon::Bluetooth, view.rows[3].icon);
+    assert_icon(core::Icon::Bluetooth, view.rows[4].icon);
+    TEST_ASSERT_TRUE(view.rows[4].dimmed);
+    TEST_ASSERT_FALSE(view.rows[3].dimmed);
     rig.press(Key::Center);
     rig.pass(2000);
     assert_text("Desk headset", rig.view().status.device);
@@ -1010,15 +1162,27 @@ void artists_and_genres_show_their_mosaic_in_lists_and_on_their_page()
         const std::uint16_t second = core::List::all(*library, kind, core::Sort::AZ).index(*library, 1);
         TEST_ASSERT_TRUE((rig.view().rows[1].mosaic == core::Mosaic{kind, second}));
         TEST_ASSERT_FALSE(rig.view().rows[1].cover.has_value());
+        rig.press(Key::Context);
+        TEST_ASSERT_TRUE((rig.view().strip->mosaic == core::Mosaic{kind, second}));
+        rig.press(Key::Context);
         rig.press(Key::Center);
         TEST_ASSERT_TRUE((rig.view().strip->mosaic == core::Mosaic{kind, second}));
         if (kind == core::Kind::Artist) {
             assert_text("All songs", rig.view().rows[0].title);
-            TEST_ASSERT_TRUE((rig.view().rows[0].mosaic == core::Mosaic{kind, second}));
+            TEST_ASSERT_FALSE(rig.view().rows[0].mosaic.has_value());
+            assert_icon(core::Icon::List, rig.view().rows[0].icon);
         }
     }
 }
 
+void a_genre_keeps_its_note_for_a_tile_whose_mosaic_cannot_be_read()
+{
+    Rig genres;
+    open(genres, 3, 1);
+    assert_icon(core::Icon::Note, genres.view().rows[1].icon);
+    genres.press(Key::Center);
+    assert_icon(core::Icon::Note, genres.view().strip->icon);
+}
 
 void the_header_shows_the_headphones_before_and_without_a_card()
 {
@@ -1241,6 +1405,12 @@ int main()
     RUN_TEST(lists_stop_at_their_ends_and_scroll_to_keep_the_focus_in_view);
     RUN_TEST(starting_a_song_plays_it_and_the_main_menu_gains_the_strip);
     RUN_TEST(without_a_card_or_library_center_checks_again);
+    RUN_TEST(message_screens_carry_a_glyph_above_their_heading);
+    RUN_TEST(rows_and_strips_carry_a_glyph_where_the_design_has_one);
+    RUN_TEST(an_empty_playlist_shows_a_list_glyph_instead_of_a_mosaic);
+    RUN_TEST(context_menus_show_the_glyph_of_their_subject);
+    RUN_TEST(choice_and_confirm_pages_show_their_glyph_on_the_strip);
+    RUN_TEST(the_device_menu_shows_a_bluetooth_glyph);
     RUN_TEST(the_screen_goes_off_after_30_s_and_power_wakes_it);
     RUN_TEST(the_backlight_is_off_whenever_the_screen_is);
     RUN_TEST(with_the_screen_off_volume_keys_still_work_and_holding_them_skips);
@@ -1283,6 +1453,7 @@ int main()
     RUN_TEST(rows_without_a_cover_take_the_tint_of_the_playing_song);
     RUN_TEST(playlists_show_their_mosaic_and_pages_their_cover);
     RUN_TEST(artists_and_genres_show_their_mosaic_in_lists_and_on_their_page);
+    RUN_TEST(a_genre_keeps_its_note_for_a_tile_whose_mosaic_cannot_be_read);
     RUN_TEST(the_header_shows_the_headphones_before_and_without_a_card);
     RUN_TEST(adding_to_the_queue_without_headphones_and_nothing_playing_is_refused);
     RUN_TEST(removing_the_last_queued_song_keeps_the_focus_on_a_real_row);

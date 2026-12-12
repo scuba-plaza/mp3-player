@@ -45,28 +45,20 @@ Outdated: the code is right.
    not bring the hints back. Issue #2 asks for designs that carry the
    meaning without text.
 
-Design the code does not have yet. These appear only on the design side of
-the boards. In the eight simulator pictures I opened (S01, S02, S12, S27,
-S33, S34, S48, S64) none of them is drawn, and no commit, branch or asset in
-the repository has them. The owner's earlier intent; ask before
-treating it as settled.
-
-Glyphs the code does draw, all from lv_font_montserrat_12 as LV_SYMBOL_*:
-Bluetooth (status header), play, pause and next (Now playing state line, the
-"Now playing" strip on the main menu), chevron (Menu rows), speaker (volume
-panel). There is no other icon font, glyph asset or image in src/ui.
-
-Glyphs on the boards that the code does not have:
+Glyphs from the boards, now drawn. Each is a core::Icon (see DESIGN.md):
 
 2. Message screens: a 24 px outline glyph above the heading, with heading and
-   body left-aligned at the edge margin instead of centred. Music note on
-   S01, S03 and S18, SD card on S02, power on S08, queue list on S33,
-   Bluetooth on S66 and S67. The code draws heading and body only, centred
-   (empty_state).
-3. Tile glyphs, drawn on a tinted tile where an item has no cover:
-   - music note for a genre: S12, S16, S24, S41
-   - list lines for "All songs": S14, S18; for the Songs and Playlists
-     context menus: S45, S47
+   body left-aligned at the edge margin. Music note on S01, S03 and S18, SD
+   card on S02, power on S08, queue list on S33, Bluetooth on S66 and S67.
+3. Tile glyphs, drawn on a tinted tile in place of the plain neutral tile
+   (the glyph replaces the mosaic of "All songs" and of an empty playlist; a
+   genre keeps its cover mosaic and shows the note only where it has no
+   mosaic to draw, that is when GENMOS.BIN cannot be read):
+   - music note for a genre without a readable mosaic: S12, S16, S41; for the
+     genre details strip, which never has a mosaic: S24; for the Songs
+     context menu: S45
+   - list lines for "All songs" (S14), for an empty playlist strip (S18), and
+     for the Playlists context menu (S47)
    - record for Albums: S46
    - sun for Brightness: S48
    - Bluetooth symbol for a device: S49, S50, S57
@@ -74,16 +66,19 @@ Glyphs on the boards that the code does not have:
    - moon for Sleep timer: S52
    - sort arrows: S53, S54, S55, S56
    - queue list: S58
-   The code draws a plain neutral tile or the cover mosaic there.
-4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and
-   S68, power on S36, moon on S37. The code toast is text only.
-5. Bluetooth list S64, S65: a Bluetooth glyph on every device row and a plus
-   on "Scan for new devices". The code uses the Cover row look with a
-   neutral tile on every row.
-6. Now playing: a repeat glyph on the state line for the repeat mode (S27)
-   where the code writes "Repeat 1", "Repeat all" or "Shuffle"; a
-   double-arrow glyph for seeking (S30) where the code uses LV_SYMBOL_NEXT.
-   Play, pause and volume glyphs on the boards are the ones the code has.
+4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and S68,
+   power on S36, moon on S37.
+5. Bluetooth list S64, S65: a bare Bluetooth glyph on every device row and a
+   plus on "Scan for new devices", a dimmed Bluetooth glyph and title on the
+   "Scanning…" row (RowLook::Device, ViewRow::dimmed).
+6. Now playing: a repeat glyph beside the mode text on the state line (S27;
+   the board shows the glyph alone, the text keeps the three modes apart),
+   and a double-arrow glyph for seeking (S30). Play, pause and volume glyphs
+   are the ones the code already had.
+
+Glyphs the code drew before: Bluetooth (status header), play, pause and next
+(Now playing state line, the "Now playing" strip on the main menu), chevron
+(Menu rows), speaker (volume panel).
 
 Other differences that are not glyphs:
 
@@ -132,11 +127,11 @@ Library
 | S09 | Songs | List | Title bar "Songs", position "n / total". Large Cover rows: cover, title, artist. |
 | S10 | Artists | List | Title bar "Artists". Rows: cover or mosaic, name, "n songs". |
 | S11 | Albums | List | Rows: cover, album, artist. |
-| S12 | Genres | List | Rows: tile, genre, "n songs". |
+| S12 | Genres | List | Rows: cover mosaic (note glyph when it cannot be read), genre, "n songs". |
 | S13 | Playlists | List | Rows: 2 x 2 mosaic of covers, name, "n songs". |
 | S14 | Artist | Page | Strip: name, "Artist, n songs". First row "All songs" with count, then the albums, Large Cover rows. |
 | S15 | Album | Page | Strip: album, "Album, n songs". Medium Track rows: number, title, duration. |
-| S16 | Genre | Page | Strip: genre, "Genre, n songs". Songs with cover, title, artist. |
+| S16 | Genre | Page | Strip with mosaic: genre, "Genre, n songs". Songs with cover, title, artist. |
 | S17 | Playlist | Page | Strip with mosaic: name, "Playlist, n songs". Songs with cover, title, artist. |
 | S18 | Playlist with no songs | Page | Strip, then Empty "No songs yet" / "Add songs to this playlist on your computer, then copy the library again." |
 | S19 | Letter jump | LetterJump | Title "Jump to letter", position text is the list name. 7 columns of A to Z then #. Focused cell filled with the tint, letters with no entries dimmed. Footer: big letter, "n songs" or "n names", two preview rows. |
@@ -222,6 +217,6 @@ Settings and Bluetooth
 | S62 | Library | List | Small Details rows: Songs, Artists, Albums, Genres, Playlists; the board adds Updated. |
 | S63 | About | List | Small Details rows: Version, Battery; the board adds Card and Free. |
 | S64 | Bluetooth | List | Large rows: each device with "Connected" or "Paired", then "Scan for new devices". |
-| S65 | Bluetooth, scanning | List | Paired devices, found devices with "New", last row "Scanning…" as a dimmed Label. |
+| S65 | Bluetooth, scanning | List | Paired devices, found devices with "New", last row "Scanning…" as a dimmed Device row with a Bluetooth glyph. |
 | S66 | Connecting | Message | Header "Connecting…". Heading "Connecting", body is the device name. |
 | S67 | Couldn't connect | Message | Heading "Couldn't connect", body "Check that the headphones are on and close by." Header "No headphones". |
