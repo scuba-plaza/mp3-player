@@ -393,7 +393,7 @@ answer in a change; ask.
   implementing.
 - The design side of the boards shows glyphs (message screens, tile glyphs,
   toast glyphs, Bluetooth list, repeat and seek) that the code does not draw
-  and that the simulator pictures on the boards never showed. The only icons
+  and that the simulator pictures I opened on the boards did not show. The only icons
   in the code are LV_SYMBOL_* from lv_font_montserrat_12. The screens are
   named in docs/design/SCREENS.md. Whether to build them, and from what
   font or asset, is undecided.

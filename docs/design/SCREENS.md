@@ -46,8 +46,9 @@ Outdated: the code is right.
    meaning without text.
 
 Design the code does not have yet. These appear only on the design side of
-the boards. The simulator side never drew them, and no commit, branch or
-asset in the repository has them. The owner's earlier intent; ask before
+the boards. In the eight simulator pictures I opened (S01, S02, S12, S27,
+S33, S34, S48, S64) none of them is drawn, and no commit, branch or asset in
+the repository has them. The owner's earlier intent; ask before
 treating it as settled.
 
 Glyphs the code does draw, all from lv_font_montserrat_12 as LV_SYMBOL_*:
