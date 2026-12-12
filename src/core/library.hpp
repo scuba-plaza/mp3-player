@@ -296,10 +296,12 @@ public:
         case Kind::Artist:
             file = "PLAYER/ARTMOS.BIN";
             break;
+        case Kind::Genre:
+            file = "PLAYER/GENMOS.BIN";
+            break;
         case Kind::Playlist:
             file = "PLAYER/MOSAIC.BIN";
             break;
-        case Kind::Genre:
         case Kind::Song:
         case Kind::Album:
             return false;

@@ -49,10 +49,6 @@ void glyph_tile(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t s
 
 void tile(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t size, std::optional<core::Color> fill, Art art, Covers& covers)
 {
-    if (art.icon) {
-        glyph_tile(parent, x, y, size, fill, *art.icon);
-        return;
-    }
     const auto side = static_cast<std::uint16_t>(size);
     const lv_image_dsc_t* image = nullptr;
     if (art.mosaic) {
@@ -60,6 +56,10 @@ void tile(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t size, s
     }
     else if (art.cover) {
         image = covers.cover(side, *art.cover);
+    }
+    if (image == nullptr && art.icon) {
+        glyph_tile(parent, x, y, size, fill, *art.icon);
+        return;
     }
     if (image == nullptr) {
         tile_box(parent, x, y, size, fill);

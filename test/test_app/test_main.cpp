@@ -1153,26 +1153,36 @@ void playlists_show_their_mosaic_and_pages_their_cover()
     TEST_ASSERT_TRUE(view.tint.tint == library->tint(0));
 }
 
-void artists_show_their_mosaic_in_lists_and_on_their_page_and_genres_a_note()
+void artists_and_genres_show_their_mosaic_in_lists_and_on_their_page()
 {
     const auto library = core::Library::open(card);
-    Rig rig;
-    open(rig, 1, 1);
-    const std::uint16_t second = core::List::all(*library, core::Kind::Artist, core::Sort::AZ).index(*library, 1);
-    TEST_ASSERT_TRUE((rig.view().rows[1].mosaic == core::Mosaic{core::Kind::Artist, second}));
-    TEST_ASSERT_FALSE(rig.view().rows[1].cover.has_value());
-    rig.press(Key::Center);
-    TEST_ASSERT_TRUE((rig.view().strip->mosaic == core::Mosaic{core::Kind::Artist, second}));
-    assert_text("All songs", rig.view().rows[0].title);
-    TEST_ASSERT_FALSE(rig.view().rows[0].mosaic.has_value());
-
-    Rig genres;
-    open(genres, 3, 1);
-    TEST_ASSERT_FALSE(genres.view().rows[1].mosaic.has_value());
-    genres.press(Key::Center);
-    TEST_ASSERT_FALSE(genres.view().strip->mosaic.has_value());
+    for (const auto& [main_row, kind] : {std::pair{1, core::Kind::Artist}, std::pair{3, core::Kind::Genre}}) {
+        Rig rig;
+        open(rig, main_row, 1);
+        const std::uint16_t second = core::List::all(*library, kind, core::Sort::AZ).index(*library, 1);
+        TEST_ASSERT_TRUE((rig.view().rows[1].mosaic == core::Mosaic{kind, second}));
+        TEST_ASSERT_FALSE(rig.view().rows[1].cover.has_value());
+        rig.press(Key::Context);
+        TEST_ASSERT_TRUE((rig.view().strip->mosaic == core::Mosaic{kind, second}));
+        rig.press(Key::Context);
+        rig.press(Key::Center);
+        TEST_ASSERT_TRUE((rig.view().strip->mosaic == core::Mosaic{kind, second}));
+        if (kind == core::Kind::Artist) {
+            assert_text("All songs", rig.view().rows[0].title);
+            TEST_ASSERT_FALSE(rig.view().rows[0].mosaic.has_value());
+            assert_icon(core::Icon::List, rig.view().rows[0].icon);
+        }
+    }
 }
 
+void a_genre_keeps_its_note_for_a_tile_whose_mosaic_cannot_be_read()
+{
+    Rig genres;
+    open(genres, 3, 1);
+    assert_icon(core::Icon::Note, genres.view().rows[1].icon);
+    genres.press(Key::Center);
+    assert_icon(core::Icon::Note, genres.view().strip->icon);
+}
 
 void the_header_shows_the_headphones_before_and_without_a_card()
 {
@@ -1442,7 +1452,8 @@ int main()
     RUN_TEST(the_focus_bar_takes_the_tint_of_the_focused_cover);
     RUN_TEST(rows_without_a_cover_take_the_tint_of_the_playing_song);
     RUN_TEST(playlists_show_their_mosaic_and_pages_their_cover);
-    RUN_TEST(artists_show_their_mosaic_in_lists_and_on_their_page_and_genres_a_note);
+    RUN_TEST(artists_and_genres_show_their_mosaic_in_lists_and_on_their_page);
+    RUN_TEST(a_genre_keeps_its_note_for_a_tile_whose_mosaic_cannot_be_read);
     RUN_TEST(the_header_shows_the_headphones_before_and_without_a_card);
     RUN_TEST(adding_to_the_queue_without_headphones_and_nothing_playing_is_refused);
     RUN_TEST(removing_the_last_queued_song_keeps_the_focus_on_a_real_row);

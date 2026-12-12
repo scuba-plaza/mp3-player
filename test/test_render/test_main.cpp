@@ -439,6 +439,76 @@ void a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus
     TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, focused, pixel_at(live, focused.x + 19, focused.y + 2)));
 }
 
+void draw_view_from(const core::View& view, const core::Library& library)
+{
+    clear_to_ground();
+    ui::Covers covers{[&library]() { return &library; }};
+    ui::Renderer renderer{live.screen(), covers};
+    renderer.render(view);
+    live.refresh();
+    lv_obj_clean(live.screen());
+}
+
+std::size_t pixels_differing_from_mosaic(const core::Library& library, core::Mosaic mosaic, std::int32_t x, std::int32_t y)
+{
+    std::vector<std::uint8_t> bytes(2 * 38 * 38);
+    TEST_ASSERT_TRUE(library.mosaic_pixels(mosaic, bytes));
+    std::size_t differing = 0;
+    for (std::int32_t row = 1; row < 37; ++row) {
+        for (std::int32_t column = 1; column < 37; ++column) {
+            const auto at = static_cast<std::size_t>(2 * (row * 38 + column));
+            const auto expected = static_cast<std::uint16_t>(bytes[at] | (bytes[at + 1] << 8));
+            if (pixel_at(live, x + column, y + row) != expected) {
+                ++differing;
+            }
+        }
+    }
+    return differing;
+}
+
+void a_genre_row_draws_its_mosaic_instead_of_the_note_and_the_note_only_when_the_mosaic_is_missing()
+{
+    const std::expected<core::Library, core::LibraryError> library = core::Library::open(plain_card);
+    TEST_ASSERT_TRUE(library.has_value());
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Genres";
+    view.size = core::RowSize::Large;
+    core::ViewRow row;
+    row.title = "Soul";
+    row.detail = "23 songs";
+    row.mosaic = core::Mosaic{core::Kind::Genre, 0};
+    row.icon = core::Icon::Note;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view_from(view, *library);
+    TEST_ASSERT_EQUAL_size_t(0, pixels_differing_from_mosaic(*library, *row.mosaic, 14, 73));
+    TEST_ASSERT_EQUAL_size_t(0, pixels_differing_from_mosaic(*library, *row.mosaic, 14, 121));
+    view.rows[0].mosaic = core::Mosaic{core::Kind::Genre, 99};
+    draw_view_from(view, *library);
+    const Box idle{14, 73, 38, 38};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(core::palette::rule), pixel_at(live, idle.x + 19, idle.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, idle, pixel_of(core::palette::rule)));
+}
+
+void an_all_songs_row_draws_the_list_glyph_without_a_mosaic()
+{
+    core::View view;
+    view.layout = Layout::Page;
+    view.size = core::RowSize::Large;
+    view.strip = core::Strip{"Leon Bridges", "Artist, 12 songs", std::nullopt, core::Mosaic{core::Kind::Artist, 0}, std::nullopt};
+    core::ViewRow row;
+    row.title = "All songs";
+    row.detail = "12 songs";
+    row.icon = core::Icon::List;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const Box idle{14, 103, 38, 38};
+    TEST_ASSERT_EQUAL_UINT16(pixel_of(core::palette::rule), pixel_at(live, idle.x + 19, idle.y + 2));
+    TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, idle, pixel_of(core::palette::rule)));
+}
+
 void a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused()
 {
     core::View view;
@@ -639,6 +709,8 @@ int main()
     RUN_TEST(a_message_puts_its_glyph_above_a_left_aligned_heading);
     RUN_TEST(a_strip_without_a_cover_draws_its_glyph_on_a_tinted_tile);
     RUN_TEST(a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus);
+    RUN_TEST(a_genre_row_draws_its_mosaic_instead_of_the_note_and_the_note_only_when_the_mosaic_is_missing);
+    RUN_TEST(an_all_songs_row_draws_the_list_glyph_without_a_mosaic);
     RUN_TEST(a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused);
     RUN_TEST(a_dimmed_device_row_draws_its_title_in_the_secondary_colour);
     RUN_TEST(device_rows_draw_a_bare_glyph_left_of_the_title);

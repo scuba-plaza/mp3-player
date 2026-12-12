@@ -20,10 +20,12 @@ Rules that are settled
    between rows, one accent colour per screen taken from the cover art.
 3. Cover art is mandatory in the design. Every song, album, artist, genre and
    playlist row has a cover tile; when there is no cover the tile is drawn as
-   a plain neutral square, never left out. The one exception is a glyph the
-   design boards show on the tile: genres, the "All songs" row, and the strip
-   of a context menu, a choice page, a confirm page, an empty playlist or the
-   genre details (core::Icon).
+   a plain neutral square, never left out. Artists, genres and playlists show
+   the mosaic of their covers (GENMOS.BIN for genres). The one exception is a
+   glyph the design boards show on the tile: the "All songs" row, the strip of
+   a context menu, a choice page, a confirm page, an empty playlist or the
+   genre details, and a genre whose mosaic cannot be read (core::Icon; the
+   mosaic, when there is one, wins over the glyph in ui::tile()).
 4. The status header (Bluetooth device and battery) is on every screen except
    Layout::Off, which is fully black. Content starts below it.
 5. Context replaces Home. There is no Home key. The Context key opens the

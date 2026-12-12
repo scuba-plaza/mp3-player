@@ -50,9 +50,13 @@ Glyphs from the boards, now drawn. Each is a core::Icon (see DESIGN.md):
 2. Message screens: a 24 px outline glyph above the heading, with heading and
    body left-aligned at the edge margin. Music note on S01, S03 and S18, SD
    card on S02, power on S08, queue list on S33, Bluetooth on S66 and S67.
-3. Tile glyphs, drawn on a tinted tile in place of the plain neutral tile (the
-   glyph also replaces the mosaic of a genre and of "All songs"):
-   - music note for a genre: S12, S16, S24, S41; for the Songs context menu: S45
+3. Tile glyphs, drawn on a tinted tile in place of the plain neutral tile
+   (the glyph replaces the mosaic of "All songs" and of an empty playlist; a
+   genre keeps its cover mosaic and shows the note only where it has no
+   mosaic to draw, that is when GENMOS.BIN cannot be read):
+   - music note for a genre without a readable mosaic: S12, S16, S41; for the
+     genre details strip, which never has a mosaic: S24; for the Songs
+     context menu: S45
    - list lines for "All songs" (S14), for an empty playlist strip (S18), and
      for the Playlists context menu (S47)
    - record for Albums: S46
@@ -123,11 +127,11 @@ Library
 | S09 | Songs | List | Title bar "Songs", position "n / total". Large Cover rows: cover, title, artist. |
 | S10 | Artists | List | Title bar "Artists". Rows: cover or mosaic, name, "n songs". |
 | S11 | Albums | List | Rows: cover, album, artist. |
-| S12 | Genres | List | Rows: tile, genre, "n songs". |
+| S12 | Genres | List | Rows: cover mosaic (note glyph when it cannot be read), genre, "n songs". |
 | S13 | Playlists | List | Rows: 2 x 2 mosaic of covers, name, "n songs". |
 | S14 | Artist | Page | Strip: name, "Artist, n songs". First row "All songs" with count, then the albums, Large Cover rows. |
 | S15 | Album | Page | Strip: album, "Album, n songs". Medium Track rows: number, title, duration. |
-| S16 | Genre | Page | Strip: genre, "Genre, n songs". Songs with cover, title, artist. |
+| S16 | Genre | Page | Strip with mosaic: genre, "Genre, n songs". Songs with cover, title, artist. |
 | S17 | Playlist | Page | Strip with mosaic: name, "Playlist, n songs". Songs with cover, title, artist. |
 | S18 | Playlist with no songs | Page | Strip, then Empty "No songs yet" / "Add songs to this playlist on your computer, then copy the library again." |
 | S19 | Letter jump | LetterJump | Title "Jump to letter", position text is the list name. 7 columns of A to Z then #. Focused cell filled with the tint, letters with no entries dimmed. Footer: big letter, "n songs" or "n names", two preview rows. |

@@ -1436,7 +1436,7 @@ private:
 
     [[nodiscard]] static std::optional<Mosaic> mosaic_of(Kind kind, std::uint16_t index)
     {
-        if (kind == Kind::Artist || kind == Kind::Playlist) {
+        if (kind == Kind::Artist || kind == Kind::Genre || kind == Kind::Playlist) {
             return Mosaic{kind, index};
         }
         return std::nullopt;
