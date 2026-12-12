@@ -265,7 +265,8 @@ Rules:
   from lv_font_montserrat_12 as LV_SYMBOL_*.
 - Every other glyph is a core::Icon (src/core/icon.hpp) drawn as strokes on a
   24 unit grid by ui::icon() (src/ui/icon.cpp), in any size and colour. To add
-  one: add the enumerator, its stroke list, and a case in test_render.
+  one: add the enumerator before Icon::Count and its stroke list. test_render
+  draws every icon below Count, so the new glyph is checked without a new test.
 
 
 Rows

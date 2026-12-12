@@ -105,7 +105,7 @@ void fill_row(lv_obj_t* row, const RowView& view, std::optional<core::Color> hig
     const std::int32_t width = theme::screen_width - 2 * theme::edge;
     switch (view.look) {
     case RowLook::Cover: {
-        const std::optional<core::Color> tile_fill = focused ? std::optional{core::mix(*highlight, core::palette::on_tint, 0.85)} : view.tile;
+        const std::optional<core::Color> tile_fill = focused && view.icon ? std::optional{core::mix(*highlight, core::palette::on_tint, 0.85)} : view.tile;
         tile(row, theme::edge, (theme::large_row - theme::list_cover) / 2, theme::list_cover, tile_fill, {view.cover, view.mosaic, view.icon}, covers);
         const std::int32_t x = theme::edge + theme::list_cover + 10;
         lv_obj_t* title = line_label(row, view.title, plex_16_medium, main, theme::screen_width - x - theme::edge);
@@ -176,7 +176,7 @@ void fill_row(lv_obj_t* row, const RowView& view, std::optional<core::Color> hig
             lv_obj_align(mark, LV_ALIGN_LEFT_MID, theme::edge + 4, 0);
         }
         const std::int32_t x = theme::edge + theme::device_column;
-        lv_obj_t* title = line_label(row, view.title, plex_16_medium, main, theme::screen_width - x - theme::edge);
+        lv_obj_t* title = line_label(row, view.title, plex_16_medium, view.dimmed ? second : main, theme::screen_width - x - theme::edge);
         if (view.detail.empty()) {
             lv_obj_align(title, LV_ALIGN_LEFT_MID, x, 0);
             break;

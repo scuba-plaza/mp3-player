@@ -183,7 +183,7 @@ void pages_carry_the_glyph_of_what_they_are_about()
 {
     using core::Icon;
     assert_icon(Icon::Note, core::context_page({Topic::Genre, "Soul"}, group));
-    assert_icon(Icon::List, core::context_page({Topic::SongsList, "Songs"}, group));
+    assert_icon(Icon::Note, core::context_page({Topic::SongsList, "Songs"}, group));
     assert_icon(Icon::Record, core::context_page({Topic::AlbumsList, "Albums"}, group));
     assert_icon(Icon::List, core::context_page({Topic::PlaylistsList, "Playlists"}, group));
     assert_icon(Icon::Sun, core::context_page({Topic::Brightness, "Brightness"}, group));

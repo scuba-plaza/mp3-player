@@ -387,6 +387,11 @@ std::size_t other_than(const Panel& panel, Box box, std::uint16_t color)
     return count;
 }
 
+std::size_t count_of(const Panel& panel, Box box, std::uint16_t color)
+{
+    return static_cast<std::size_t>(box.w * box.h) - other_than(panel, box, color);
+}
+
 void draw_view(const core::View& view)
 {
     clear_to_ground();
@@ -432,6 +437,45 @@ void a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus
     TEST_ASSERT_EQUAL_UINT16(pixel_of(view.tint.tint), fill);
     TEST_ASSERT_NOT_EQUAL_UINT16(fill, pixel_at(live, focused.x + 19, focused.y + 2));
     TEST_ASSERT_GREATER_THAN_size_t(20, other_than(live, focused, pixel_at(live, focused.x + 19, focused.y + 2)));
+}
+
+void a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Songs";
+    view.size = core::RowSize::Large;
+    core::ViewRow row;
+    row.title = "Coming Home";
+    row.detail = "Leon Bridges";
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const std::uint16_t neutral = pixel_of(core::tinted(core::palette::neutral).surface);
+    TEST_ASSERT_EQUAL_UINT16(neutral, pixel_at(live, 14 + 19, 73 + 19));
+    TEST_ASSERT_EQUAL_UINT16(neutral, pixel_at(live, 14 + 19, 121 + 19));
+}
+
+void a_dimmed_device_row_draws_its_title_in_the_secondary_colour()
+{
+    core::View view;
+    view.layout = Layout::List;
+    view.title = "Bluetooth";
+    core::ViewRow row;
+    row.look = core::RowLook::Device;
+    row.title = "Scanning…";
+    row.icon = core::Icon::Bluetooth;
+    view.rows = {row, row};
+    view.focus = 1;
+    draw_view(view);
+    const Box title{46, 74, 120, 24};
+    const std::uint16_t ink = lv_color_to_u16(ui::theme::ink);
+    TEST_ASSERT_GREATER_THAN_size_t(0, count_of(live, title, ink));
+    view.rows[0].dimmed = true;
+    draw_view(view);
+    TEST_ASSERT_EQUAL_size_t(0, count_of(live, title, ink));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {18, 84, 16, 16}));
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, title));
 }
 
 void device_rows_draw_a_bare_glyph_left_of_the_title()
@@ -508,13 +552,17 @@ void now_playing_draws_a_repeat_glyph_at_the_right_of_the_state_line_when_a_mode
 void now_playing_draws_the_double_arrow_while_seeking()
 {
     core::View view = now_playing_view();
-    draw_view(view);
-    const std::vector<std::uint16_t> playing = picture_of(live, {14, 202, 16, 20});
     view.now_playing.seeking = true;
     draw_view(view);
-    const std::vector<std::uint16_t> seeking = picture_of(live, {14, 202, 16, 20});
-    TEST_ASSERT_TRUE(playing != seeking);
-    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, {14, 202, 16, 20}));
+    constexpr Box arrows{14, 205, ui::theme::state_icon, ui::theme::state_icon};
+    const std::vector<std::uint16_t> seeking = picture_of(live, arrows);
+    clear_to_ground();
+    lv_obj_set_style_bg_color(live.screen(), ui::theme::color(view.tint.now_playing), LV_PART_MAIN);
+    lv_obj_t* glyph = ui::icon(live.screen(), core::Icon::Seek, ui::theme::state_icon, ui::theme::color(view.tint.secondary));
+    lv_obj_set_pos(glyph, arrows.x, arrows.y);
+    live.refresh();
+    TEST_ASSERT_GREATER_THAN_size_t(15, ink_in(live, arrows));
+    TEST_ASSERT_TRUE(picture_of(live, arrows) == seeking);
 }
 
 class CountingCard final : public platform::Card {
@@ -591,6 +639,8 @@ int main()
     RUN_TEST(a_message_puts_its_glyph_above_a_left_aligned_heading);
     RUN_TEST(a_strip_without_a_cover_draws_its_glyph_on_a_tinted_tile);
     RUN_TEST(a_list_row_without_a_cover_draws_its_glyph_on_a_tile_that_follows_the_focus);
+    RUN_TEST(a_cover_row_without_a_glyph_keeps_its_neutral_tile_when_focused);
+    RUN_TEST(a_dimmed_device_row_draws_its_title_in_the_secondary_colour);
     RUN_TEST(device_rows_draw_a_bare_glyph_left_of_the_title);
     RUN_TEST(a_toast_draws_its_glyph_before_the_text_and_grows_to_hold_it);
     RUN_TEST(now_playing_draws_a_repeat_glyph_at_the_right_of_the_state_line_when_a_mode_is_set);

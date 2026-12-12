@@ -959,7 +959,7 @@ void context_menus_show_the_glyph_of_their_subject()
         rig.press(Key::Context);
         return rig.view().strip->icon;
     };
-    assert_icon(core::Icon::List, strip_icon(0, -1));
+    assert_icon(core::Icon::Note, strip_icon(0, -1));
     TEST_ASSERT_FALSE(strip_icon(1, -1).has_value());
     assert_icon(core::Icon::Record, strip_icon(2, -1));
     assert_icon(core::Icon::List, strip_icon(4, -1));
@@ -1073,10 +1073,12 @@ void scanning_finds_new_devices_and_center_pairs_one()
     core::View view = rig.view();
     assert_text("Desk headset", view.rows[3].title);
     assert_text("New", view.rows[3].detail);
-    TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Label);
+    TEST_ASSERT_TRUE(view.rows[4].look == core::RowLook::Device);
     assert_text("Scanning…", view.rows[4].title);
     assert_icon(core::Icon::Bluetooth, view.rows[3].icon);
-    TEST_ASSERT_FALSE(view.rows[4].icon.has_value());
+    assert_icon(core::Icon::Bluetooth, view.rows[4].icon);
+    TEST_ASSERT_TRUE(view.rows[4].dimmed);
+    TEST_ASSERT_FALSE(view.rows[3].dimmed);
     rig.press(Key::Center);
     rig.pass(2000);
     assert_text("Desk headset", rig.view().status.device);

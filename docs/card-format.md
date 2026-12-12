@@ -34,7 +34,7 @@ Version 1.2: the library with covers, tints and mosaics. Text is UTF-8 in logica
 | `COV22.BIN`, `COV32.BIN`, `COV36.BIN`, `COV38.BIN`, `COV104.BIN` | Every cover at that edge in pixels, square, RGB565 little-endian, one after another |
 | `MOSAIC.BIN` | For each playlist, a 38 px RGB565 tile of four different covers of its songs, or of one |
 | `ARTMOS.BIN` | The same tile for each artist |
-| `GENMOS.BIN` | The same tile for each genre |
+| `GENMOS.BIN` | The same tile for each genre; the player does not read it, a genre row carries a note glyph |
 
 The player refuses a card whose major version is newer than its own, and shows "No library found". A newer minor version only adds files or fields the player can ignore.
 

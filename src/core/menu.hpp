@@ -180,8 +180,8 @@ struct MenuResult {
 {
     switch (topic) {
     case Topic::Genre:
-        return Icon::Note;
     case Topic::SongsList:
+        return Icon::Note;
     case Topic::PlaylistsList:
         return Icon::List;
     case Topic::AlbumsList:

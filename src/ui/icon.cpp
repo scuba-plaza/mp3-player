@@ -10,38 +10,39 @@ namespace {
 
 enum class Shape : std::uint8_t {
     Line,
-    Ring,
     Dot,
     Arc,
 };
 
 struct Stroke {
     Shape shape;
-    float a;
-    float b;
-    float c;
-    float d;
-    float e;
+    float x;
+    float y;
+    float x2;
+    float y2;
+    float radius;
+    float from;
+    float to;
 };
 
 constexpr Stroke line(float x1, float y1, float x2, float y2)
 {
-    return {Shape::Line, x1, y1, x2, y2, 0};
-}
-
-constexpr Stroke ring(float x, float y, float radius)
-{
-    return {Shape::Ring, x, y, radius, 0, 360};
+    return {.shape = Shape::Line, .x = x1, .y = y1, .x2 = x2, .y2 = y2, .radius = 0, .from = 0, .to = 0};
 }
 
 constexpr Stroke dot(float x, float y, float radius)
 {
-    return {Shape::Dot, x, y, radius, 0, 0};
+    return {.shape = Shape::Dot, .x = x, .y = y, .x2 = 0, .y2 = 0, .radius = radius, .from = 0, .to = 0};
 }
 
 constexpr Stroke arc(float x, float y, float radius, float from, float to)
 {
-    return {Shape::Arc, x, y, radius, from, to};
+    return {.shape = Shape::Arc, .x = x, .y = y, .x2 = 0, .y2 = 0, .radius = radius, .from = from, .to = to};
+}
+
+constexpr Stroke ring(float x, float y, float radius)
+{
+    return arc(x, y, radius, 0, 360);
 }
 
 constexpr std::array note{
@@ -140,6 +141,8 @@ std::span<const Stroke> strokes_of(core::Icon icon)
         return plus;
     case core::Icon::Seek:
         return seek;
+    case core::Icon::Count:
+        break;
     }
     return {};
 }
@@ -171,21 +174,20 @@ void draw(lv_event_t* event)
             dsc.width = width;
             dsc.round_start = 1;
             dsc.round_end = 1;
-            dsc.p1 = {x(stroke.a), y(stroke.b)};
-            dsc.p2 = {x(stroke.c), y(stroke.d)};
+            dsc.p1 = {x(stroke.x), y(stroke.y)};
+            dsc.p2 = {x(stroke.x2), y(stroke.y2)};
             lv_draw_line(layer, &dsc);
             break;
         }
-        case Shape::Ring:
         case Shape::Arc: {
             lv_draw_arc_dsc_t dsc;
             lv_draw_arc_dsc_init(&dsc);
             dsc.color = color;
             dsc.width = width;
-            dsc.center = {x(stroke.a), y(stroke.b)};
-            dsc.radius = static_cast<std::uint16_t>(at(stroke.c) + width / 2);
-            dsc.start_angle = static_cast<std::int32_t>(std::lround(stroke.d));
-            dsc.end_angle = static_cast<std::int32_t>(std::lround(stroke.e));
+            dsc.center = {x(stroke.x), y(stroke.y)};
+            dsc.radius = static_cast<std::uint16_t>(at(stroke.radius) + width / 2);
+            dsc.start_angle = static_cast<std::int32_t>(std::lround(stroke.from));
+            dsc.end_angle = static_cast<std::int32_t>(std::lround(stroke.to));
             lv_draw_arc(layer, &dsc);
             break;
         }
@@ -195,7 +197,8 @@ void draw(lv_event_t* event)
             dsc.bg_color = color;
             dsc.bg_opa = LV_OPA_COVER;
             dsc.radius = LV_RADIUS_CIRCLE;
-            const lv_area_t area{x(stroke.a) - at(stroke.c), y(stroke.b) - at(stroke.c), x(stroke.a) + at(stroke.c), y(stroke.b) + at(stroke.c)};
+            const std::int32_t radius = at(stroke.radius);
+            const lv_area_t area{x(stroke.x) - radius, y(stroke.y) - radius, x(stroke.x) + radius, y(stroke.y) + radius};
             lv_draw_rect(layer, &dsc, &area);
             break;
         }

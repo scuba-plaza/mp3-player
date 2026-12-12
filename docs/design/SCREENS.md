@@ -52,9 +52,9 @@ Glyphs from the boards, now drawn. Each is a core::Icon (see DESIGN.md):
    card on S02, power on S08, queue list on S33, Bluetooth on S66 and S67.
 3. Tile glyphs, drawn on a tinted tile in place of the plain neutral tile (the
    glyph also replaces the mosaic of a genre and of "All songs"):
-   - music note for a genre: S12, S16, S24, S41
+   - music note for a genre: S12, S16, S24, S41; for the Songs context menu: S45
    - list lines for "All songs" (S14), for an empty playlist strip (S18), and
-     for the Songs and Playlists context menus (S45, S47)
+     for the Playlists context menu (S47)
    - record for Albums: S46
    - sun for Brightness: S48
    - Bluetooth symbol for a device: S49, S50, S57
@@ -65,7 +65,8 @@ Glyphs from the boards, now drawn. Each is a core::Icon (see DESIGN.md):
 4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and S68,
    power on S36, moon on S37.
 5. Bluetooth list S64, S65: a bare Bluetooth glyph on every device row and a
-   plus on "Scan for new devices" (RowLook::Device).
+   plus on "Scan for new devices", a dimmed Bluetooth glyph and title on the
+   "Scanning…" row (RowLook::Device, ViewRow::dimmed).
 6. Now playing: a repeat glyph beside the mode text on the state line (S27;
    the board shows the glyph alone, the text keeps the three modes apart),
    and a double-arrow glyph for seeking (S30). Play, pause and volume glyphs
@@ -212,6 +213,6 @@ Settings and Bluetooth
 | S62 | Library | List | Small Details rows: Songs, Artists, Albums, Genres, Playlists; the board adds Updated. |
 | S63 | About | List | Small Details rows: Version, Battery; the board adds Card and Free. |
 | S64 | Bluetooth | List | Large rows: each device with "Connected" or "Paired", then "Scan for new devices". |
-| S65 | Bluetooth, scanning | List | Paired devices, found devices with "New", last row "Scanning…" as a dimmed Label. |
+| S65 | Bluetooth, scanning | List | Paired devices, found devices with "New", last row "Scanning…" as a dimmed Device row with a Bluetooth glyph. |
 | S66 | Connecting | Message | Header "Connecting…". Heading "Connecting", body is the device name. |
 | S67 | Couldn't connect | Message | Heading "Couldn't connect", body "Check that the headphones are on and close by." Header "No headphones". |

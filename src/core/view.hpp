@@ -37,6 +37,7 @@ struct ViewRow {
     std::uint8_t number = 0;
     bool selected = false;
     bool chevron = false;
+    bool dimmed = false;
     std::optional<Color> tile;
     std::optional<std::uint16_t> cover;
     std::optional<Mosaic> mosaic;

@@ -1313,15 +1313,10 @@ private:
             view.rows.push_back(std::move(row));
         }
         ViewRow last;
-        if (screen.scanning) {
-            last.look = RowLook::Label;
-            last.title = "Scanning…";
-        }
-        else {
-            last.look = RowLook::Device;
-            last.icon = Icon::Plus;
-            last.title = "Scan for new devices";
-        }
+        last.look = RowLook::Device;
+        last.icon = screen.scanning ? Icon::Bluetooth : Icon::Plus;
+        last.dimmed = screen.scanning;
+        last.title = screen.scanning ? "Scanning…" : "Scan for new devices";
         view.rows.push_back(std::move(last));
         view.focus = screen.focus;
     }

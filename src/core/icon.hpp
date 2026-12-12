@@ -19,8 +19,9 @@ enum class Icon : std::uint8_t {
     Sort,
     Plus,
     Seek,
+    Count,
 };
 
-inline constexpr std::uint8_t icon_count = 14;
+inline constexpr std::uint8_t icon_count = static_cast<std::uint8_t>(Icon::Count);
 
 }
