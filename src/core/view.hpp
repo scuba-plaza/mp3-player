@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/icon.hpp"
 #include "core/library.hpp"
 #include "core/tint.hpp"
 
@@ -25,6 +26,7 @@ enum class RowLook : std::uint8_t {
     Choice,
     Details,
     Label,
+    Device,
 };
 
 struct ViewRow {
@@ -38,6 +40,7 @@ struct ViewRow {
     std::optional<Color> tile;
     std::optional<std::uint16_t> cover;
     std::optional<Mosaic> mosaic;
+    std::optional<Icon> icon;
 
     bool operator==(const ViewRow&) const = default;
 };
@@ -58,6 +61,7 @@ struct Strip {
     std::string kind;
     std::optional<std::uint16_t> cover;
     std::optional<Mosaic> mosaic;
+    std::optional<Icon> icon;
 
     bool operator==(const Strip&) const = default;
 };
@@ -65,6 +69,7 @@ struct Strip {
 struct Empty {
     std::string title;
     std::string body;
+    std::optional<Icon> icon;
 
     bool operator==(const Empty&) const = default;
 };
@@ -120,6 +125,7 @@ struct View {
     NowPlayingView now_playing;
     LetterGridView letters;
     std::optional<std::string> toast;
+    std::optional<Icon> toast_icon;
     std::optional<std::uint8_t> volume;
     std::optional<char> bubble;
 

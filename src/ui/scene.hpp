@@ -34,6 +34,7 @@ struct EmptyPart {
     std::int32_t y;
     std::string title;
     std::string body;
+    std::optional<core::Icon> icon;
 
     bool operator==(const EmptyPart&) const = default;
 };
@@ -131,6 +132,7 @@ struct VolumePart {
 
 struct ToastPart {
     std::string message;
+    std::optional<core::Icon> icon;
 
     bool operator==(const ToastPart&) const = default;
 };

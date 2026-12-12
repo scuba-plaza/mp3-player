@@ -36,10 +36,23 @@ void tile_box(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t siz
     lv_obj_set_style_border_width(cover, 1, LV_PART_MAIN);
 }
 
+void glyph_tile(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t size, std::optional<core::Color> fill, core::Icon glyph)
+{
+    lv_obj_t* back = box(parent, x, y, size, size);
+    lv_obj_set_style_bg_color(back, color(fill.value_or(core::palette::rule)), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(back, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(back, size / 5, LV_PART_MAIN);
+    lv_obj_center(icon(back, glyph, size / 2 + 1, fill ? theme::on_tint : theme::ink));
+}
+
 }
 
 void tile(lv_obj_t* parent, std::int32_t x, std::int32_t y, std::int32_t size, std::optional<core::Color> fill, Art art, Covers& covers)
 {
+    if (art.icon) {
+        glyph_tile(parent, x, y, size, fill, *art.icon);
+        return;
+    }
     const auto side = static_cast<std::uint16_t>(size);
     const lv_image_dsc_t* image = nullptr;
     if (art.mosaic) {
@@ -83,15 +96,17 @@ void ring(lv_obj_t* parent, std::int32_t x, bool selected, lv_color_t stroke)
     }
 }
 
-void fill_row(lv_obj_t* row, const RowView& view, bool focused, Covers& covers)
+void fill_row(lv_obj_t* row, const RowView& view, std::optional<core::Color> highlight, Covers& covers)
 {
+    const bool focused = highlight.has_value();
     const lv_color_t main = focused ? theme::on_tint : theme::ink;
     const lv_color_t second = focused ? theme::on_tint : theme::secondary;
     const lv_color_t value = focused ? theme::on_tint : secondary_on(core::tinted(core::palette::ground));
     const std::int32_t width = theme::screen_width - 2 * theme::edge;
     switch (view.look) {
     case RowLook::Cover: {
-        tile(row, theme::edge, (theme::large_row - theme::list_cover) / 2, theme::list_cover, view.tile, {view.cover, view.mosaic}, covers);
+        const std::optional<core::Color> tile_fill = focused ? std::optional{core::mix(*highlight, core::palette::on_tint, 0.85)} : view.tile;
+        tile(row, theme::edge, (theme::large_row - theme::list_cover) / 2, theme::list_cover, tile_fill, {view.cover, view.mosaic, view.icon}, covers);
         const std::int32_t x = theme::edge + theme::list_cover + 10;
         lv_obj_t* title = line_label(row, view.title, plex_16_medium, main, theme::screen_width - x - theme::edge);
         lv_obj_align(title, LV_ALIGN_LEFT_MID, x, -9);
@@ -153,6 +168,22 @@ void fill_row(lv_obj_t* row, const RowView& view, bool focused, Covers& covers)
         lv_obj_align(label, LV_ALIGN_LEFT_MID, theme::edge, 0);
         lv_obj_t* detail = line_label(row, view.detail, plex_16_medium, main, width - 88);
         lv_obj_align(detail, LV_ALIGN_LEFT_MID, theme::edge + 88, 0);
+        break;
+    }
+    case RowLook::Device: {
+        if (view.icon) {
+            lv_obj_t* mark = icon(row, *view.icon, theme::device_icon, second);
+            lv_obj_align(mark, LV_ALIGN_LEFT_MID, theme::edge + 4, 0);
+        }
+        const std::int32_t x = theme::edge + theme::device_column;
+        lv_obj_t* title = line_label(row, view.title, plex_16_medium, main, theme::screen_width - x - theme::edge);
+        if (view.detail.empty()) {
+            lv_obj_align(title, LV_ALIGN_LEFT_MID, x, 0);
+            break;
+        }
+        lv_obj_align(title, LV_ALIGN_LEFT_MID, x, -9);
+        lv_obj_t* detail = line_label(row, view.detail, focused ? plex_13 : plex_12, second, theme::screen_width - x - theme::edge);
+        lv_obj_align(detail, LV_ALIGN_LEFT_MID, x, 11);
         break;
     }
     case RowLook::Label: {
@@ -246,7 +277,7 @@ void subject_strip(lv_obj_t* screen, std::int32_t y, const std::string& title, c
     lv_obj_set_style_border_side(strip, LV_BORDER_SIDE_BOTTOM, LV_PART_MAIN);
     lv_obj_set_style_border_width(strip, 2, LV_PART_MAIN);
     lv_obj_set_style_border_color(strip, color(tint.tint), LV_PART_MAIN);
-    tile(strip, theme::edge, (theme::strip_height - 2 - theme::strip_cover) / 2, theme::strip_cover, std::nullopt, art, covers);
+    tile(strip, theme::edge, (theme::strip_height - 2 - theme::strip_cover) / 2, theme::strip_cover, art.icon ? std::optional{tint.tint} : std::nullopt, art, covers);
     const std::int32_t x = theme::edge + theme::strip_cover + 10;
     lv_obj_t* name = line_label(strip, title, plex_18_semibold, theme::ink, theme::screen_width - x - theme::edge);
     lv_obj_align(name, LV_ALIGN_LEFT_MID, x, -9);
@@ -284,35 +315,41 @@ void row_box(lv_obj_t* screen, std::int32_t y, std::int32_t height, const RowVie
         lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
         lv_obj_set_style_border_color(row, theme::rule, LV_PART_MAIN);
     }
-    fill_row(row, view, highlight.has_value(), covers);
+    fill_row(row, view, highlight, covers);
 }
 
-void empty_state(lv_obj_t* screen, std::int32_t y, const std::string& title, const std::string& body)
+void empty_state(lv_obj_t* screen, std::int32_t y, const std::string& title, const std::string& body, std::optional<core::Icon> glyph)
 {
-    lv_obj_t* area = box(screen, theme::edge + 6, y, theme::screen_width - 2 * (theme::edge + 6), theme::screen_height - y);
+    lv_obj_t* area = box(screen, theme::edge, y, theme::screen_width - 2 * theme::edge, theme::screen_height - y);
+    if (glyph) {
+        lv_obj_t* mark = icon(area, *glyph, theme::message_icon, theme::secondary);
+        lv_obj_set_pos(mark, 0, theme::message_gap);
+    }
     lv_obj_t* heading = text(area, title, plex_18_semibold, theme::ink);
-    lv_obj_set_width(heading, lv_pct(100));
-    lv_obj_set_style_text_align(heading, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align(heading, LV_ALIGN_CENTER, 0, -24);
+    lv_obj_set_pos(heading, 0, theme::message_gap + theme::message_icon + 14);
     lv_obj_t* note = text(area, body, plex_13, theme::secondary);
     lv_obj_set_width(note, lv_pct(100));
     lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align_to(note, heading, LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
+    lv_obj_align_to(note, heading, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 8);
 }
 
-void toast(lv_obj_t* screen, const std::string& message)
+void toast(lv_obj_t* screen, const std::string& message, std::optional<core::Icon> glyph)
 {
-    lv_obj_t* pill = lv_label_create(screen);
-    lv_label_set_text(pill, message.c_str());
-    lv_obj_set_style_text_font(pill, &plex_13, LV_PART_MAIN);
-    lv_obj_set_style_text_color(pill, theme::ink, LV_PART_MAIN);
+    lv_obj_t* pill = box(screen, 0, 0, LV_SIZE_CONTENT, theme::toast_height);
     lv_obj_set_style_bg_color(pill, theme::rule, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     lv_obj_set_style_pad_hor(pill, 14, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(pill, 5, LV_PART_MAIN);
-    lv_obj_set_height(pill, theme::toast_height);
+    lv_obj_set_style_pad_column(pill, 8, LV_PART_MAIN);
+    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    if (glyph) {
+        icon(pill, *glyph, theme::toast_icon, theme::ink);
+    }
+    lv_obj_t* label = lv_label_create(pill);
+    lv_label_set_text(label, message.c_str());
+    lv_obj_set_style_text_font(label, &plex_13, LV_PART_MAIN);
+    lv_obj_set_style_text_color(label, theme::ink, LV_PART_MAIN);
     lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -theme::edge);
 }
 

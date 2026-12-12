@@ -45,28 +45,16 @@ Outdated: the code is right.
    not bring the hints back. Issue #2 asks for designs that carry the
    meaning without text.
 
-Design the code does not have yet. These appear only on the design side of
-the boards. In the eight simulator pictures I opened (S01, S02, S12, S27,
-S33, S34, S48, S64) none of them is drawn, and no commit, branch or asset in
-the repository has them. The owner's earlier intent; ask before
-treating it as settled.
-
-Glyphs the code does draw, all from lv_font_montserrat_12 as LV_SYMBOL_*:
-Bluetooth (status header), play, pause and next (Now playing state line, the
-"Now playing" strip on the main menu), chevron (Menu rows), speaker (volume
-panel). There is no other icon font, glyph asset or image in src/ui.
-
-Glyphs on the boards that the code does not have:
+Glyphs from the boards, now drawn. Each is a core::Icon (see DESIGN.md):
 
 2. Message screens: a 24 px outline glyph above the heading, with heading and
-   body left-aligned at the edge margin instead of centred. Music note on
-   S01, S03 and S18, SD card on S02, power on S08, queue list on S33,
-   Bluetooth on S66 and S67. The code draws heading and body only, centred
-   (empty_state).
-3. Tile glyphs, drawn on a tinted tile where an item has no cover:
+   body left-aligned at the edge margin. Music note on S01, S03 and S18, SD
+   card on S02, power on S08, queue list on S33, Bluetooth on S66 and S67.
+3. Tile glyphs, drawn on a tinted tile in place of the plain neutral tile (the
+   glyph also replaces the mosaic of a genre and of "All songs"):
    - music note for a genre: S12, S16, S24, S41
-   - list lines for "All songs": S14, S18; for the Songs and Playlists
-     context menus: S45, S47
+   - list lines for "All songs" (S14), for an empty playlist strip (S18), and
+     for the Songs and Playlists context menus (S45, S47)
    - record for Albums: S46
    - sun for Brightness: S48
    - Bluetooth symbol for a device: S49, S50, S57
@@ -74,16 +62,18 @@ Glyphs on the boards that the code does not have:
    - moon for Sleep timer: S52
    - sort arrows: S53, S54, S55, S56
    - queue list: S58
-   The code draws a plain neutral tile or the cover mosaic there.
-4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and
-   S68, power on S36, moon on S37. The code toast is text only.
-5. Bluetooth list S64, S65: a Bluetooth glyph on every device row and a plus
-   on "Scan for new devices". The code uses the Cover row look with a
-   neutral tile on every row.
-6. Now playing: a repeat glyph on the state line for the repeat mode (S27)
-   where the code writes "Repeat 1", "Repeat all" or "Shuffle"; a
-   double-arrow glyph for seeking (S30) where the code uses LV_SYMBOL_NEXT.
-   Play, pause and volume glyphs on the boards are the ones the code has.
+4. Toast glyph, left of the text: queue-add on S34, Bluetooth on S35 and S68,
+   power on S36, moon on S37.
+5. Bluetooth list S64, S65: a bare Bluetooth glyph on every device row and a
+   plus on "Scan for new devices" (RowLook::Device).
+6. Now playing: a repeat glyph beside the mode text on the state line (S27;
+   the board shows the glyph alone, the text keeps the three modes apart),
+   and a double-arrow glyph for seeking (S30). Play, pause and volume glyphs
+   are the ones the code already had.
+
+Glyphs the code drew before: Bluetooth (status header), play, pause and next
+(Now playing state line, the "Now playing" strip on the main menu), chevron
+(Menu rows), speaker (volume panel).
 
 Other differences that are not glyphs:
 

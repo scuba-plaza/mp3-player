@@ -1,6 +1,8 @@
 #include <unity.h>
 
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +42,14 @@ void assert_labels(const std::vector<std::string>& expected, const core::MenuPag
     TEST_ASSERT_EQUAL_size_t(expected.size(), actual.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
         TEST_ASSERT_EQUAL_STRING(expected[i].c_str(), actual[i].c_str());
+    }
+}
+
+void assert_icon(std::optional<core::Icon> expected, const core::MenuPage& page)
+{
+    TEST_ASSERT_EQUAL_INT(expected.has_value(), page.icon.has_value());
+    if (expected) {
+        TEST_ASSERT_EQUAL_UINT8(static_cast<std::uint8_t>(*expected), static_cast<std::uint8_t>(*page.icon));
     }
 }
 
@@ -169,6 +179,27 @@ void forget_device_asks_first()
     assert_labels({"Cancel", "Forget device"}, menu.page());
 }
 
+void pages_carry_the_glyph_of_what_they_are_about()
+{
+    using core::Icon;
+    assert_icon(Icon::Note, core::context_page({Topic::Genre, "Soul"}, group));
+    assert_icon(Icon::List, core::context_page({Topic::SongsList, "Songs"}, group));
+    assert_icon(Icon::Record, core::context_page({Topic::AlbumsList, "Albums"}, group));
+    assert_icon(Icon::List, core::context_page({Topic::PlaylistsList, "Playlists"}, group));
+    assert_icon(Icon::Sun, core::context_page({Topic::Brightness, "Brightness"}, group));
+    assert_icon(Icon::Bluetooth, core::context_page({Topic::PairedDevice, "Car speaker"}, group));
+    assert_icon(Icon::Bluetooth, core::context_page({Topic::ConnectedDevice, "Aria Buds 2"}, group));
+    assert_icon(std::nullopt, core::context_page({Topic::Song, "Coming Home"}, group));
+    assert_icon(std::nullopt, core::context_page({Topic::Setting, "Screen off"}, group));
+    assert_icon(std::nullopt, core::context_page({Topic::ArtistsList, "Artists"}, group));
+    assert_icon(Icon::Repeat, core::repeat_page(core::Repeat::Off));
+    assert_icon(Icon::Moon, core::sleep_page(core::Sleep::Off));
+    assert_icon(Icon::Sort, core::sort_page(core::Kind::Song, core::Sort::AZ));
+    assert_icon(Icon::Sort, core::sort_page(core::Kind::Genre, core::Sort::AZ));
+    assert_icon(Icon::Queue, core::confirm_page(Action::ClearQueue, {Topic::QueuedSong, "Wires"}));
+    assert_icon(Icon::Bluetooth, core::confirm_page(Action::ForgetDevice, {Topic::PairedDevice, "Car speaker"}));
+}
+
 }
 
 int main()
@@ -183,5 +214,6 @@ int main()
     RUN_TEST(clear_queue_asks_first_with_focus_on_cancel);
     RUN_TEST(sort_pages_offer_the_choices_of_their_list);
     RUN_TEST(forget_device_asks_first);
+    RUN_TEST(pages_carry_the_glyph_of_what_they_are_about);
     return UNITY_END();
 }
